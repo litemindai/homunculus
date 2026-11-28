@@ -40,7 +40,7 @@
 
 ### 4.2 ثلاثة أسئلة بثلاثة نماذج
 
-نفس الإعداد (HF transformers float32، قالب chat، greedy، حتى 60 token) لثلاثة نماذج: الأصل 91,131,072، inner-all k=2 165,459,840، residual k=3 273,174,720. **9 من 9 أزواج نموذج-سؤال متطابقة token بـ token.** الإجابات (عن الأصل، والاثنان الآخران نفسها):
+نفس الإعداد (HF transformers float32، قالب chat، greedy، حتى 60 token) لثلاثة نماذج: الأصل 91,131,072، inner-all k=2 165,459,840، residual k=3 273,174,720. **6 من 6 أزواج (3 أسئلة x نموذجان موسّعان مقابل الأصل) متطابقة token بـ token** (الملف الخام results/qa_*.json؛ تصحيح بعد التدقيق: النسخة السابقة قالت 9 من 9 وهذا عدّ خاطئ). الإجابات (عن الأصل، والاثنان الآخران نفسها):
 
 - "Why is the sky blue? Answer in two sentences." (55 token): "The sky appears blue because of the scattering of sunlight by the gases in the Earth's atmosphere, primarily nitrogen and oxygen. The scattering of sunlight by these gases causes the light to be dispersed into its constituent colors, resulting in a blue appearance." (كتب جملتين مفصولتين بسطر فارغ، والمحتوى متوسط لنموذج 90M.)
 - سؤال القطار (60 ميلا في 1.5 ساعة): قُطعت الإجابة عند حد 60 token قبل ظهور الرقم، ولم نشغّل بحد أطول، فلا ندّعي أنه يصل إلى 40 mph.

@@ -39,7 +39,7 @@ Honest limits: tiling preserves the function and adds no skill. Without symmetry
 | Q4 alone (naive per-row RTN, no pruning) | 6.94 | 3.62 | 0.35 |
 
 - Quantization does not create duplicates: 0 of 18,432 gate/up neuron vectors are identical after Q4 or Q8.
-- The natural model has no hidden tile structure: widen(shrink(W)) weight error is 0.45 to 0.51 (relative) at a 25% cut and no layer is close to zero.
+- The natural model has no hidden tile structure: widen(shrink(W)) weight error is 0.45 to 0.52 (SVD, which is not a tiling test, gives 0.35) (relative) at a 25% cut and no layer is close to zero.
 - Generation samples show the 25% cut keeps fluency and loses facts. CE understates the damage. See `papers/p3_energy_canvas.md`.
 
 ## Papers (Arabic with English technical terms, CC-BY-4.0)

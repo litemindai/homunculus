@@ -12,7 +12,7 @@ Base model: tiiuae/Falcon-H1-Tiny-90M-Instruct, https://huggingface.co/tiiuae/Fa
 
 - fp32 vs HF transformers: max logit diff 1.1e-4 (noise floor of the same model fp32 vs fp64 is 1.85e-4 on logits of scale about 55), argmax identical
 - greedy generation, 15 prompts, 678 tokens: 15/15 token-identical
-- 3 chat questions: token-identical to the original (9/9 model-question pairs across the x2 and x3 variants)
+- 3 chat questions: token-identical to the original (3 of 3 questions for this model, results/qa_inner_k2.json; the x3 model is also 3 of 3)
 - JS engine in the browser: widened vs original max logit diff 0.00e+00 (30/30 tokens)
 - widen then shrink: 0 differing elements out of 91,131,072
 - Not widened: attention head_dim (RoPE), layer count, vocabulary.

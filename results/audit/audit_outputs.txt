@@ -1,0 +1,11 @@
+Audit run, 28 Nov 2026 (re-run from the packaged code on the official Falcon-H1-Tiny-90M-Instruct weights, CPU, fp32).
+tabs.py: all rows of the tables in p2, p3 vs results/*.jsonl: 0 mismatches (p3: 36 rows, p2: 40 rows + 24-layer table).
+Reproduced from code (same numbers as the stored rows): mlp:importance:0.25 KL 0.7704, attn:importance:0.25 KL 0.5292, c2:act:0.25 KL 0.8681, c2:interps:0.25 KL 4.2804, c2:svd:0.25 KL 6.0103, c3:q8 KL 0.0318, c3:q8>imp:0.25 KL 0.8441.
+Q4 alone (clust.py q4, row saved in results/q4_alone.jsonl): CE 6.938, KL 3.625, top1 0.354, gen_prefix 0.0208. Duplicate counts after Q4: gate/up codes 0, dequantized 0, fp32 0, down codes 1 of 18432; after Q8: 0 and 0.
+Round-trip widen->shrink (rt_audit.py = rt.py restricted): mlp k=2, attn k=2, heads k=2, dstate k=2, res k=2: 0 differing of 91,131,072. rt2.py a (mlp k=3): 0. rt2.py c (mlp+attn+heads+dstate k=2): 0. rt2.py b (res k=3) and d (all five axes k=2): killed by the 2 GB memory limit (not run).
+fn.py (16 prompts, fp32 vs original): fp32-vs-fp64 noise floor 1.44e-4 (logit scale 87).
+ mlp:2 1.34e-4 | mlp:3 1.95e-4 | attn:2 9.5e-5 | attn:3 1.1e-4 | heads:2 9.9e-5 | heads:3 1.07e-4 | dstate:2 1.34e-4 | dstate:3 9.9e-5 | res:2 1.07e-4 | res:3 1.49e-4 | inner(mlp+attn+heads+dstate):2 1.45e-4; argmax identical 16/16 in all.
+ greedy 48 tokens, 16 prompts, 749 tokens: inner k=2 16/16 identical; res k=3 16/16 identical.
+JS engine (node, 4 prompts): JS original vs HF fp32 3.8e-5; JS widened vs JS original inner k=2: 0.00e+00; heads k=3: 1.14e-5.
+Gaussian control for round-trip: random 768x1024 matrix, same k-means, rel err 0.481 / 0.690 / 0.853 at 25/50/75% cut (natural gate/up: 0.454 / 0.666 / 0.837).
+LunarLander (sb3 policy.pth actor, numpy): 4,996 -> 69,124 params; random-observation logit gap 1.6e-14 (float64), 8.6e-6 (float32), argmax 20000/20000 (different random inputs than the original run).
