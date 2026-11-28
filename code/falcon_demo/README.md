@@ -1,6 +1,6 @@
 # Falcon in the browser (pure JavaScript)
 
-`engine.js` is a from-scratch inference engine for Falcon-H1 (attention + Mamba2 + gated MLP), `tokenizer.js` is a JS tokenizer, `index.html` is the page (Arabic UI, English prompts). The page downloads the official 182 MB weights from Hugging Face on click (with a fallback to the hf-mirror.com mirror if the first fetch fails), widens the model in the browser, and generates side by side with the original, showing the live logit gap and whether the two texts are identical.
+`engine.js` is a from-scratch inference engine for Falcon-H1 (attention + Mamba2 + gated MLP), `tokenizer.js` is a JS tokenizer, `index.html` is the page (English UI, English prompts). The page downloads the official 182 MB weights from Hugging Face on click (with a fallback to the hf-mirror.com mirror if the first fetch fails), widens the model in the browser, and generates side by side with the original, showing the live logit gap and whether the two texts are identical.
 
 `config.json` and `tokenizer.json` are not included (they belong to the base model); the page fetches them from Hugging Face. Serve this folder with any static server.
 
