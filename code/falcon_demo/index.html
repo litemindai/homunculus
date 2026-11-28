@@ -13,6 +13,7 @@ textarea{width:100%;direction:auto}label{margin-inline-end:14px;white-space:nowr
 .out{min-height:120px;white-space:pre-wrap;direction:auto;background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:10px;font-family:ui-monospace,Consolas,monospace;font-size:14px}
 .bar{height:8px;background:#21262d;border-radius:4px;overflow:hidden}.bar>i{display:block;height:100%;width:0;background:var(--acc)}
 .big{font-size:19px;font-weight:600}.ok{color:var(--ok)}.bad{color:var(--bad)}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:4px 8px;text-align:start;font-size:13px}
+@media(max-width:760px){main{padding:12px}label{white-space:normal;display:inline-block;padding:6px 0}input[type=checkbox]{width:18px;height:18px;vertical-align:middle}button,select,input[type=text]{min-height:40px}.card{overflow-x:auto}}
 </style></head><body><main>
 <h1>Falcon-H1-Tiny-90M: same model, wider, no training</h1>
 <div class="mut">The official Falcon model from TII (91 million parameters, hybrid attention + Mamba2 + MLP). The page downloads the original weights from Hugging Face, widens them in the browser by copying units and dividing the outgoing weights by the number of copies (no noise, no training), then generates text with both models side by side and measures the logit difference at every step. The engine is plain JavaScript and agrees with HF transformers to about 1e-5 to 1e-4 on logits of magnitude tens.</div>
@@ -53,10 +54,10 @@ const HF='https://huggingface.co/tiiuae/Falcon-H1-Tiny-90M-Instruct/resolve/main
 const $=id=>document.getElementById(id);let base=null,wide=null,tok=null,cfg=null,stopFlag=false,wdesc='';
 const nparams=M=>{let n=M.E.length+M.fn.length;for(const l of M.L)for(const v of Object.values(l))n+=v.length;return n};
 const fmt=n=>(n/1e6).toFixed(1)+'M';
-async function getJSON(u,fb){try{const r=await fetch(u);if(!r.ok)throw 0;return await r.json()}catch(e){return await (await fetch(fb)).json()}}
+async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status+' '+u);return await r.json()}
 $('load').onclick=async()=>{
   $('load').disabled=true;$('lstat').textContent='Loading config and tokenizer...';
-  cfg=await getJSON('./config.json',HF+'config.json');tok=makeTokenizer(await getJSON('./tokenizer.json',HF+'tokenizer.json'));
+  cfg=await getJSON(HF+'config.json');tok=makeTokenizer(await getJSON(HF+'tokenizer.json'));
   let r;try{r=await fetch(HF+'model.safetensors')}catch(e){r=await fetch('https://hf-mirror.com/tiiuae/Falcon-H1-Tiny-90M-Instruct/resolve/main/model.safetensors')}const tot=+r.headers.get('content-length')||182304120,rd=r.body.getReader(),buf=new Uint8Array(tot);let got=0;
   for(;;){const {done,value}=await rd.read();if(done)break;buf.set(value,got);got+=value.length;$('lbar').style.width=(100*got/tot)+'%';$('lstat').textContent=(got/1e6).toFixed(0)+' / '+(tot/1e6).toFixed(0)+' MB'}
   $('lstat').textContent='Converting weights...';await new Promise(r=>setTimeout(r,20));
