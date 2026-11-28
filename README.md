@@ -87,3 +87,11 @@ Widened models use a neutral name pattern: `<base-model>-Homunculus-x<k>`, and a
 ## Cite
 
 See `CITATION.cff`.
+
+## Follow & Contact
+
+- [LiteMind AI website](https://litemind.infinityfreeapp.com/)
+- [LiteMind on Hugging Face](https://huggingface.co/LiteMind)
+- [WhatsApp channel: LM: App](https://whatsapp.com/channel/0029Vb6IIp3GZNCwhGPQIm15)
+- [WhatsApp: @litemind](https://wa.me/litemind) · [@litemind.ai](https://wa.me/litemind.ai)
+- [GitHub profile](https://github.com/litemindai) · [Homunculus repository](https://github.com/litemindai/homunculus)
