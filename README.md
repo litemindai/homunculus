@@ -23,7 +23,7 @@ The duplication rule is **not new**: it is the Net2WiderNet operation from [Net2
 | Falcon-H1-Tiny-90M | 91,131,072 | 165.5M (inner axes, k=2), 273.2M (residual, k=3) | 15/15 greedy generations token-identical; JS engine widened vs original: 0.00e+00 at k=2 |
 | Falcon round-trip (widen then shrink) | 91,131,072 weights | | 0 differing elements on MLP, attention heads, Mamba heads, Mamba d_state, residual (k=2), MLP (k=3) and the four inner axes together (k=2) |
 
-Honest limits: tiling preserves the function and adds no skill. Without symmetry-breaking noise the added units stay exact copies forever (dead capacity). Long walking trajectories are chaotic, so we claim same function and same behavior, not same trajectory.
+Honest limits: tiling preserves the function and adds no skill. Without symmetry-breaking noise the added units stay exact copies forever (dead capacity; this follows from identical gradients, our short numerical check of it is unconfirmed and needs a re-run). Long walking trajectories are chaotic, so we claim same function and same behavior, not same trajectory.
 
 ### Shrinking Falcon-H1-Tiny-90M with no training (MLP hidden dimension, 25% cut; original val CE 4.989)
 
