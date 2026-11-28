@@ -1,43 +1,40 @@
-# نظرية لوحة الطاقة: الأهمية = mean|act| x ||W_out||
+# The Energy Canvas: Importance as Mean Activation Times Output-Weight Norm
 
-**The Energy Canvas: Importance as Mean Activation Times Output-Weight Norm**
+![Homunculus family](cover.jpg)
 
-![عائلة هومونكلوس](cover.jpg)
+*The original small fly gives the giant fly the jewel of knowledge: the small one taught the large one without training, and the reverse holds inside the family.*
 
-*الذبابة الصغيرة الأصلية تعطي الذبابة العملاقة جوهرة المعرفة — الصغير علّم الكبير دون تدريب، والعكس يصح داخل العائلة.*
+> Status: internal lab report, 28 November 2026. Falcon-H1-Tiny-90M-Instruct (91,131,072 parameters). Single seed, no training. Numbers come from `results/prune_results.jsonl` (36 rows) and `results/samples.json`.
 
+## Abstract
 
-> الحالة: تقرير مختبري داخلي، 28 نوفمبر 2026. Falcon-H1-Tiny-90M-Instruct (91,131,072 معامل). seed واحد، بلا تدريب.
+We define the energy of an internal channel as `mean|activation| x ||W_out column||`, computed on calibration data, and draw it as a colored canvas from red (highest energy) to violet (lowest). On Falcon-H1-Tiny-90M the canvas shows a smooth gradient across MLP neurons, with a few very hot neurons at the top and no sharp edge, while Mamba and attention heads are speckled at the channel level. Pruning by this energy beats random pruning on almost every axis: at 25% of the MLP the CE cost goes from 4.989 to only 5.12 (KL 0.77) versus 6.24 (KL 2.31) for random. The absence of a sharp edge explains why every cut beyond about 10% costs something. Generation samples show that CE hides the real damage: fluency stays and facts are lost.
 
-## الملخص
+## 1. Introduction
 
-نعرّف طاقة كل قناة داخلية بأنها `mean|activation| x ||عمود W_out||` محسوبة على بيانات معايرة، ونرسمها كلوحة ملوّنة من الأحمر (أعلى طاقة) إلى البنفسجي (أدنى). على Falcon-H1-Tiny-90M تظهر اللوحة تدرجا ناعما في عصبونات MLP، مع عدد قليل من العصبونات الحارة جدا في القمة ولا توجد حافة حادة، أما رؤوس Mamba وattention فمرقّطة على مستوى القناة. القص بهذه الطاقة يتفوق على القص العشوائي في كل المحاور تقريبا: عند 25% من MLP تكلفة CE من 4.989 إلى 5.12 فقط (KL 0.77) مقابل 6.24 (KL 2.31) للعشوائي. غياب الحافة الحادة يفسّر لماذا كل قص بعد نحو 10% يكلف شيئا. عينات التوليد تظهر أن CE يخفف الضرر الحقيقي: الطلاقة تبقى والحقائق تضيع.
+The user described the layers as a canvas that spreads energy between red and violet. One point we raised in the lab: a large weight alone is not energy, because a channel with a large weight may never activate. The honest map is the weight multiplied by the actual activity.
 
-## 1. المقدمة
+## 2. Method
 
-وصف المستخدم للطبقات: لوحة توزّع الطاقة بين أحمر وبنفسجي. ونقطة دقيقة نبّهنا عليها في المختبر: الوزن الكبير وحده ليس طاقة، فقناة بوزن كبير قد لا تنشط أبدا. الخريطة الصادقة هي الوزن مضروبا في النشاط الفعلي.
+- Calibration: 24 sequences x 64 tokens from Tiny Shakespeare (public domain, https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt), 90% for training/calibration and 10% held out for evaluation.
+- Importance of an internal channel c in layer L: `S = mean over tokens |a_c| x ||W_out[:, c]||_2`, where `a` is the input to `down_proj` (MLP), `out_proj` (Mamba) or `o_proj` (attention). Aggregated with a `forward_pre_hook`.
+- Axes: MLP hidden (768 channels), Mamba heads (24 heads x 32), attention query heads (8 heads, pruned evenly per kv group so the kv heads stay as they are).
+- Pruning: keep the top K channels (or the heads with the highest summed energy) and delete the rest. Compared with `random` at the same ratio. For the MLP we also added `merge` (merge the neurons most alike by cosine similarity on [gate|up], summing the down columns; in `code/falcon/prune.py` the merged neuron keeps the gate/up rows of the more important neuron of the pair and does not average them).
+- Metrics: val CE on held-out Shakespeare (original 4.989), mean KL(orig||pruned) over 11 diverse prompts (a generalization check outside the calibration text), top-1 agreement, and greedy generation drift on 6 inputs x 24 tokens.
 
-## 2. الطريقة
+## 3. The energy map (figure)
 
-- المعايرة: 24 تسلسلا x 64 token من Tiny Shakespeare (public domain، https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt)، 90% للتدريب/المعايرة و10% محجوز للتقييم.
-- الأهمية لقناة داخلية c في طبقة L: `S = mean over tokens |a_c| x ||W_out[:, c]||_2`، حيث `a` هو المدخل إلى `down_proj` (MLP) أو `out_proj` (Mamba) أو `o_proj` (attention). التجميع عبر `forward_pre_hook`.
-- المحاور: MLP hidden (768 قناة)، رؤوس Mamba (24 رأسا x 32)، رؤوس query في attention (8 رؤوس، تُقص بالتساوي لكل kv group بحيث تبقى kv heads كما هي).
-- القص: نبقي أعلى K قناة (أو أعلى رؤوس بمجموع الطاقة)، ونحذف الباقي. المقارنة مع `random` بنفس النسبة. للـ MLP أضفنا `merge` (دمج العصبونات الأشبه بـ cosine على [gate|up] مع جمع أعمدة down).
-- المقاييس: val CE على Shakespeare محجوز (الأصل 4.989)، KL(orig||pruned) المتوسط على 11 prompt متنوعا (فحص التعميم خارج نص المعايرة)، top-1 agreement، وانحراف توليد greedy على 6 مدخلات x 24 token.
+The attached file: `falcon_energy_map.png`. A 3x3 grid: layers 1, 12 and 22 (counted from 0) x (MLP, Mamba, attention). Color = log of importance, scaled per panel. The MLP is sorted in descending order (top = hottest). White dashed line: everything below it is removed at a 25% cut. Black dashed line: everything below it is removed at a 50% cut. (For attention heads the figure sorts the 8 heads globally, while the actual pruning ranks heads inside each kv group.)
 
-## 3. خريطة الطاقة (الشكل)
+What the map shows:
 
-الملف المرفق: `falcon_energy_map.png`. شبكة 3x3: الطبقات 1 و12 و22 x (MLP، Mamba، attention). اللون = log للأهمية، مقيّسا لكل panel. MLP مرتّب تنازليا (القمة = الأسخن). خط أبيض متقطع: كل ما تحته يُحذف عند قص 25%. خط أسود متقطع: كل ما تحته يُحذف عند 50%.
+1. MLP: a smooth gradient, a few very hot neurons at the top, **no sharp edge**. Measured on the stored scores: in layers 1, 12 and 22 the hottest neuron is 8.4x, 14.4x and 34.2x the median, and the ratio between neighboring sorted values at the 25% and 50% cut points is 1.000 to 1.002. Any cut slices through the gradient.
+2. Mamba and attention: speckled at the channel level, so cutting a whole head takes hot channels with it.
+3. This is a visual description of the importance measure, not separate causal evidence. The evidence is the pruning numbers.
 
-ما تُظهره الخريطة:
+## 4. Results
 
-1. MLP: تدرّج ناعم، قليل من العصبونات الحارة جدا في القمة، **لا حافة حادة**. أي قص يقطع جزءا من التدرج.
-2. Mamba وattention: مرقّطة على مستوى القناة، فالقص بالرأس الكامل يأخذ معه قنوات حارة.
-3. هذا وصف بصري لمقياس الأهمية، وليس دليلا سببيا منفصلا. الدليل هو أرقام القص.
-
-## 4. النتائج
-
-الجدول الكامل لتجارب القص بالأهمية مقابل العشوائي (نسبة القص = r، "params kept" هي جزء المعاملات الكلية المتبقي):
+The full table of importance-versus-random pruning experiments (cut ratio = r, "params kept" is the fraction of total parameters that remains):
 
 | config (axis:method:cut) | params kept | val CE | KL(orig||pruned) | top-1 agree | gen identical (of 6) | gen prefix frac |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -78,22 +75,22 @@
 | all:random:0.75 | 0.427 | 21.65 | 17.90 | 0.00 | 0 | 0.00 |
 | all:importance:0.75 | 0.427 | 11.20 | 9.24 | 0.00 | 0 | 0.00 |
 
-قراءة الجدول:
+Reading the table:
 
-1. **الأهمية تهزم العشوائي** في MLP وMamba عند كل نسبة. مثلا MLP عند 50%: CE 5.56 وKL 2.06 وtop-1 0.35 مقابل 13.14 وKL 10.46 وtop-1 0.01 للعشوائي. Mamba عند 50%: 5.30/2.18/0.34 مقابل 7.56/7.45/0.09.
-2. **attention عند 75%** لا فرق عمليا بين الأهمية والعشوائي (KL 3.55 مقابل 3.87، top-1 0.20 مقابل 0.22).
-3. **10% لكل محور رخيص بمقياس KL لكنه ليس مجانيا**: Mamba 10% يعطي KL 0.13 وtop-1 0.88، MLP 10% يعطي KL 0.28 وtop-1 0.72. تصحيح بعد التدقيق: عينات التوليد الخام لقص MLP 10% وقص all 10% تجيب عن عاصمة ليبيا بخطأ ("The capital of Libya is Libya")، أما Mamba 10% فتجيب "Tripoli". فالحقائق تبدأ بالضياع عند 10% في MLP.
-4. **تصحيح مهم:** صف attention عند 10% (frac = 1.000، KL 0.0، 6/6 متطابق) **لم يحذف أي رأس**. مع 4 رؤوس query لكل kv group، round(4 x 0.9) = 4. كنا ذكرنا سابقا أن ذلك "رأس ميت"، وهذا غير صحيح، ويجب تجاهل تلك العبارة. أول قص فعلي لـ attention هو عند 25%.
-5. **نقطة الانهيار** بدون تدريب: نحو 10% لكل محور أقل ضررا بمقياس KL (مع بدء ضياع الحقائق في MLP)، 25% تدهور واضح، 50% مكسور، 75% هذيان. التوليد نادرا ما يبقى متطابقا حرفا بحرف بعد 10%.
-6. حتى عند "قص 75% من محور" المعاملات الكلية المتبقية أكبر من 0.76 لأن بقية النموذج (embeddings والمحاور الأخرى) لم تُقص.
+1. **Importance beats random** in MLP and Mamba at every ratio. For example MLP at 50%: CE 5.56, KL 2.06 and top-1 0.35 versus 13.14, KL 10.46 and top-1 0.01 for random. Mamba at 50%: 5.30/2.18/0.34 versus 7.56/7.45/0.09.
+2. **Attention at 75%**: practically no difference between importance and random (KL 3.55 versus 3.87, top-1 0.20 versus 0.22).
+3. **10% per axis is cheap by KL but not free**: Mamba 10% gives KL 0.13 and top-1 0.88, MLP 10% gives KL 0.28 and top-1 0.72. Correction after the audit: the raw generation samples for MLP 10% and all 10% answer the question about the capital of Libya wrongly ("The capital of Libya is Libya"), while Mamba 10% answers "Tripoli". So facts already begin to be lost at 10% in the MLP.
+4. **Important correction:** the attention row at 10% (frac = 1.000, KL 0.0, 6/6 identical) **removed no head**. With 4 query heads per kv group, round(4 x 0.9) = 4. We had said earlier that this was a "dead head", and that is not correct; ignore that phrase. The first real attention cut is at 25%.
+5. **Breaking point** without training: about 10% per axis is less harmful by KL (with facts starting to be lost in the MLP), 25% is a clear degradation, 50% is broken, 75% is gibberish. Generation rarely stays identical character by character beyond 10%.
+6. Even when "75% of one axis is cut", the total parameters remaining are above 0.76 because the rest of the model (embeddings and the other axes) was not pruned.
 
-### 4.1 الجدول المجمّع: الأهمية مقابل الطرق الأخرى عند قص 25% و50% من MLP
+### 4.1 Combined table: importance versus other methods at 25% and 50% cuts of the MLP
 
-(من الورقة 2) قص بالأهمية: 25% -> CE 5.12، KL 0.77، top-1 0.57. دمج العناقيد بالسلوك: 5.18/0.87/0.61. هذا يعني أن "ما يفعله العصبون" (النشاط) هو المهم، لا شكل الأوزان.
+(From paper 2) importance pruning: 25% -> CE 5.12, KL 0.77, top-1 0.57. Behavior-cluster merging: 5.18/0.87/0.61. This means that "what the neuron does" (its activity) is what matters, not the shape of the weights.
 
-### 4.2 عينات توليد: الأصل مقابل قص 25% + Q8
+### 4.2 Generation samples: original versus 25% cut + Q8
 
-greedy، 48 token، أول ثلاثة prompts بقالب chat وآخر ثلاثة نص خام. (نموذج المصغر: قص 25% بالأهمية على MLP ثم int8 لكل صف.)
+Greedy, 48 tokens, the first three prompts with a chat template and the last three raw text. (Shrunken model: 25% importance pruning on the MLP, then per-row int8.)
 
 **1. Prompt:** `Why is the sky blue? Answer in two sentences.`
 
@@ -125,19 +122,18 @@ greedy، 48 token، أول ثلاثة prompts بقالب chat وآخر ثلاث�
 - Original: "\"\"\"\n    Generate a list of Fibonacci numbers up to the nth number.\n    \n    Args:\n    n (int): The number of Fibonacci numbers to generate.\n    \n    Returns:\n    list: A list containing the"
 - Pruned 25% + Q8: "\"\"\"\n    Returns the nth Fibonacci number.\n    For n where 2 ≤ n ≤ + + + + + + .\n    If n that is not a Fibonacci number it returns "
 
+Honest reading: the shrunken model keeps grammar, topic and form (docstring, Q&A format, poem shape) and loses facts and coherence. The original answers "Tripoli", and the shrunken model does not mention it and invents "Libias" and "Gulf of Liberia". The physics in the first question becomes wrong ("reflecting off the dark sky"). The code collapses into "+ + + +". The prompt "The capital of France is" is raw text for a chat model, so the output of both is gibberish. **CE 5.14 versus 4.99 understates the real damage.**
 
-القراءة الصادقة: النموذج المصغر يحفظ القواعد والموضوع والشكل (docstring، تنسيق Q&A، شكل القصيدة) ويخسر الحقائق والترابط. الأصل يجيب "Tripoli"، والمصغر لا يذكرها ويخترع "Libias" و"Gulf of Liberia". الفيزياء في السؤال الأول تصبح خاطئة ("reflecting off the dark sky"). الكود ينهار إلى "+ + + +". برومبت "The capital of France is" نص خام لنموذج دردشة، فمخرج الاثنين هذيان. **CE 5.14 مقابل 4.99 يقلل من حجم الضرر الحقيقي.**
+## 5. Limitations
 
-## 5. الحدود
+- Calibration on narrow Shakespeare text. Generalization was checked with 11 diverse prompts, but that is a small number.
+- Single seed. No training after pruning (hard constraint), so every curve is pure post-training pruning.
+- The importance defined here is not the theoretically optimal measure. We did not test second-order (Hessian-based) methods or GPTQ.
+- We did not prune d_state, d_model, head_dim, layers or vocab because there is no clean importance measure for them here.
+- Evaluation on 90M only.
 
-- المعايرة على نص Shakespeare الضيق. التعميم فُحص بـ11 prompt متنوعا لكنه عدد صغير.
-- seed واحد. لا تدريب بعد القص (قيد صارم)، فكل المنحنيات هي post-training pruning صرفا.
-- الأهمية المعرّفة هنا ليست المقياس الأمثل نظريا. لم نختبر Hessian (OBS/OBD) أو GPTQ.
-- لم نقص d_state ولا d_model ولا head_dim ولا الطبقات ولا vocab لأن لا يوجد مقياس أهمية نظيف لها هنا.
-- التقييم على 90M فقط.
+## 6. Related work
 
-## 6. الأعمال المرتبطة
-
-- Deep Compression (Han et al. 2015): https://arxiv.org/abs/1510.00149، القص بالحجم ثم التجميع والتكميم.
-- GPTQ: https://arxiv.org/abs/2210.17323 وAdaRound: https://arxiv.org/abs/2004.10568، قرارات تقريب موجهة بالخطأ، خارج نطاقنا الحالي لأنها تستخدم تعويضا أو تدريبا خفيفا.
-- موقعنا: مقياس بسيط جدا (نشاط x معيار وزن) ومقارنته المباشرة بالعشوائي وبالتجميع والـ SVD على نفس المقاييس، مع إظهار فجوة CE مقابل الحقائق في عينات التوليد.
+- Deep Compression (Han et al. 2015): https://arxiv.org/abs/1510.00149, pruning by magnitude, then clustering and quantization.
+- GPTQ: https://arxiv.org/abs/2210.17323 and AdaRound: https://arxiv.org/abs/2004.10568, error-guided rounding decisions, outside our current scope because they use compensation or light training.
+- Our position: a very simple measure (activity x weight norm) and its direct comparison with random, with clustering and with SVD on the same metrics, showing the gap between CE and facts in the generation samples.

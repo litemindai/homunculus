@@ -1,82 +1,81 @@
-# الوراثة العصبية: وراثة الأوزان كتحويل نشر بدون تدريب
+# Neural Inheritance: Weight Inheritance as a Training-Free Propagation Transform
 
-**Neural Inheritance: Weight Inheritance as a Training-Free Propagation Transform**
+![Homunculus family](cover.jpg)
 
-![عائلة هومونكلوس](cover.jpg)
+*The original small fly gives the giant fly the jewel of knowledge: the small one taught the large one without training, and the reverse holds inside the family.*
 
-*الذبابة الصغيرة الأصلية تعطي الذبابة العملاقة جوهرة المعرفة — الصغير علّم الكبير دون تدريب، والعكس يصح داخل العائلة.*
+> Status: internal lab report, 28 November 2026. Single seed, no training of any kind. Evidence level: the Falcon and numpy results in other papers are backed by raw files in `results/`. For this paper, the raw files of the LunarLander and weeble runs were lost in a sandbox reset, so the behavioral numbers below come from our earlier run logs and were not re-run in the audit. What the audit did re-check is marked "re-verified".
 
+## Abstract
 
-> الحالة: تقرير مختبري داخلي، جميع الأرقام مقاسة في 28 نوفمبر 2026 ومنقولة حرفيا من ملفات النتائج. seed واحد، بلا أي تدريب.
+We define "neural inheritance" as a direct transform of a trained network's weights that produces a wider network (more parameters) computing **exactly the same function**, with no training, no data and no recording. The rule is duplication-tiling: copy every unit k times and divide the next layer's weights by k. We applied the rule to real embodied control policies: LunarLander (4,996 to 69,124 parameters), and the weeble policies for the Go1 dog (192,408 to 2,735,640) and the G1 humanoid (224,954 to 2,865,722). Result: the function matches up to floating-point noise (logit difference between 5.3e-15 in float64 and 6.7e-6 in float32), and 0 of 1000 landing episodes differ between the original and the widened policy. We also document an important negative: long walking trajectories do not match frame by frame even between the original in float32 and the original in float64, so we claim "same function and same behavior", not "same trajectory".
 
-## الملخص (Abstract)
+## 1. Introduction
 
-نعرّف "الوراثة العصبية" بأنها تحويل مباشر على أوزان شبكة مدرَّبة ينتج شبكة أعرض (أكثر معاملات) تحسب **نفس الدالة بالضبط**، بدون تدريب وبدون بيانات وبدون تسجيل. القاعدة هي duplication-tiling: تكرار كل خلية k مرة، وقسمة أوزان الطبقة التالية على k. طبّقنا القاعدة على سياسات تحكم embodied حقيقية: LunarLander (4,996 إلى 69,124 معامل) وسياسات weeble للكلب Go1 (192,408 إلى 2,735,640) والإنسان الآلي G1 (224,954 إلى 2,865,722). النتيجة: تطابق الدالة حتى ضوضاء الفاصلة العائمة (فرق logits بين 5.3e-15 في float64 و6.7e-6 في float32)، و0 من 1000 حلقة هبوط تختلف بين الأصل والموسّع. نوثّق أيضا سلبية مهمة: مسارات المشي الطويلة لا تتطابق إطارا بإطار حتى بين الأصل float32 والأصل float64، لذلك ندّعي "نفس الدالة ونفس السلوك" وليس "نفس المسار".
+The idea: instead of training a larger model from scratch, start from a small trained model and expand it with a mathematical transform that does not change its function. The transform adds no new skill. It adds **room** that a later training stage could use (outside the scope of this report). The goal here is to verify that the transform itself is exact on embodied policies that can be watched live.
 
-## 1. المقدمة
+## 2. Method
 
-الفكرة: بدل تدريب نموذج أكبر من الصفر، نبدأ من نموذج صغير مدرَّب ونعرّضه بتحويل رياضي لا يغيّر دالته. التحويل لا يضيف مهارة جديدة، يضيف **مساحة** يمكن أن تستفيد منها مرحلة تدريب لاحقة (خارج نطاق هذا التقرير). الهدف هنا هو التحقق من أن التحويل نفسه دقيق على سياسات embodied قابلة للمشاهدة الحية.
+For an MLP policy with layers `W1 (h1 x d)`, `W2 (h2 x h1)`, ..., `Wn (a x h_(n-1))` and elementwise activations (tanh or swish):
 
-## 2. الطريقة (Method)
+1. First layer: copy the rows of `W1` and the bias terms k times.
+2. Middle layers: copy the rows k times and copy the columns k times, dividing the columns by k.
+3. Last layer: copy the columns k times and divide them by k.
+4. Any input normalizer stays unchanged.
 
-لسياسة MLP بطبقات `W1 (h1 x d)`, `W2 (h2 x h1)`, ..., `Wn (a x h_{n-1})` ودالات تنشيط elementwise (tanh أو swish):
+Argument: each copy of a unit computes the same activation a, and the sum of k copies multiplied by w/k returns w*a. The activation is elementwise, so duplication does not affect it.
 
-1. الطبقة الأولى: تكرار صفوف `W1` وحدود الانحياز k مرة.
-2. الطبقات الوسطى: تكرار الصفوف k مرة وتكرار الأعمدة k مرة مع قسمة الأعمدة على k.
-3. الطبقة الأخيرة: تكرار الأعمدة k مرة وقسمتها على k.
-4. أي input normalizer يبقى بلا تغيير.
+Tools: numpy and Python for verification, Gymnasium (Box2D) and MuJoCo 3.17 (C) as references, and JavaScript (box2d-wasm and MuJoCo WASM) for live runs in the browser.
 
-البرهان: كل نسخة من خلية تحسب نفس التنشيط a، ومجموع k نسخ مضروبة في w/k يعيد w*a. التنشيط elementwise فلا يتأثر بالتكرار.
-
-الأدوات: numpy وPython للتحقق، Gymnasium (Box2D) وMuJoCo 3.17 (C) كمرجع، وJavaScript (box2d-wasm وMuJoCo WASM) للتشغيل الحي في المتصفح.
-
-## 3. النتائج (Results)
+## 3. Results
 
 ### 3.1 LunarLander (sb3/ppo-LunarLander-v2)
 
-الأصل: actor شبكة 8 -> 64 tanh -> 64 tanh -> 4، عدد المعاملات 4,996. الموسّع k=4: hidden 256، عدد المعاملات 69,124 (13.8x).
+Original: actor network 8 -> 64 tanh -> 64 tanh -> 4, 4,996 parameters. Widened k=4: hidden 256, 69,124 parameters (13.8x). Re-verified in the audit: both parameter counts, computed from the real sb3 `policy.pth` actor (`code/widen_mlp_numpy.py`), and a logit gap of 1.6e-14 in float64 and 8.6e-6 in float32 with argmax identical on 20000 of 20000 random observations (our own random inputs, not the original run's inputs, so the exact values below differ but the order of magnitude is the same).
 
-| الاختبار | النتيجة |
+| Test | Result |
 |---|---|
-| 20,000 observation عشوائية، float64 | max logit diff 5.3e-15 |
-| نفس المدخلات، float32 | max logit diff 1.9e-6، argmax متطابق 20000/20000 |
-| Gymnasium LunarLander-v3 الحقيقي، 300 seeds (1000 إلى 1299) | mean return 244.05، نجاح (>=200) 97.3%، 0 من 300 حلقة تختلف، max return diff 0.0 |
-| نفس البيئة، 1000 seeds (1000 إلى 1999) | نجاح 96.4%، mean 243.8، 0 حلقة تختلف |
-| نسخة JS من البيئة (box2d-wasm)، نفس الـ1000 seed | نجاح 94.9%، mean return 240.7، أصل = موسّع في كل حلقة، max logit gap 1.4e-14 |
-| Chrome headless مع الصفحة المسلَّمة، زر "1000 هبوط سريع" (seeds 777000 إلى 777999) | أصل 948/1000 ونجاح الموسّع 948/1000، 0 حلقة تختلف، max logit gap 1.2e-14 |
+| 20,000 random observations, float64 | max logit diff 5.3e-15 |
+| same inputs, float32 | max logit diff 1.9e-6, argmax identical 20000/20000 |
+| real Gymnasium LunarLander-v3, 300 seeds (1000 to 1299) | mean return 244.05, success (>=200) 97.3%, 0 of 300 episodes differ, max return diff 0.0 |
+| same environment, 1000 seeds (1000 to 1999) | success 96.4%, mean 243.8, 0 episodes differ |
+| JS version of the environment (box2d-wasm), same 1000 seeds | success 94.9%, mean return 240.7, original = widened in every episode, max logit gap 1.4e-14 |
+| headless Chrome with the delivered page, "1000 fast landings" button (seeds 777000 to 777999) | original 948/1000 and widened 948/1000 successes, 0 episodes differ, max logit gap 1.2e-14 |
 
-حدود صادقة: (أ) النموذج دُرّب على LunarLander-v2 واختُبر على v3 لأن v2 لم يعد موجودا، ونتيجة الأصل بقيت 97.3% قريبة من 233.6 المعلنة ذاتيا. (ب) نسخة JS ليست bit-identical مع Gymnasium: نفس المحاكاة لأول 14 خطوة بدقة 4 خانات عشرية، ثم تنحرف المسارات (الوسيط 15 خطوة لفرق 1e-3) بسبب اختلاف Box2D 2.3 عن 2.4، ونسبة النجاح في JS أقل بنحو 1.5 نقطة (94.9% مقابل 96.4%). (ج) بطاقة النموذج على Hugging Face لا تذكر ترخيصا، يُنسب لـ sb3 ولا نزعم ترخيصا.
+Honest limits: (a) the model was trained on LunarLander-v2 and tested on v3 because v2 no longer exists; the original's result of 97.3% stays close to the 233.56 mean reward stated on its model card (https://huggingface.co/sb3/ppo-LunarLander-v2). (b) The JS version is not bit-identical with Gymnasium: the simulation is the same for the first 14 steps to 4 decimal places, then trajectories drift (median 15 steps to a 1e-3 difference) because Box2D 2.3 differs from 2.4, and the JS success rate is about 1.5 points lower (94.9% versus 96.4%). (c) The model card on Hugging Face states no license; it is attributed to sb3 and we claim no license.
 
-### 3.2 weeble: كلب Go1 وإنسان G1 (MuJoCo)
+### 3.2 weeble: Go1 dog and G1 humanoid (MuJoCo)
 
-المصدر: https://github.com/mottopanikeiku/weeble (MIT). السياسة MLP بتنشيط swish. الموسّع k=4.
+Source: https://github.com/mottopanikeiku/weeble (MIT). The policy is an MLP with swish activation. Widened k=4.
 
-| السياسة | الأصل | الموسّع | النسبة |
+| Policy | Original | Widened | Ratio |
 |---|---|---|---|
-| Go1 | 48-512-256-128-24، 192,408 | 2048/1024/512، 2,735,640 | 14.2x |
+| Go1 | 48-512-256-128-24, 192,408 | 2048/1024/512, 2,735,640 | 14.2x |
 | G1 | 224,954 | 2,865,722 | 12.7x |
 
-- Python مع MuJoCo C 3.17، float32: logit gap على مدخلات عشوائية 6.7e-6 (كلب) و1.8e-6 (G1)، وعلى الحالات التي تمر بها السياسة نحو 1e-6.
-- السلوك (500 خطوة، أوامر عشوائية): الكلب 40 حلقة، 0 سقوط للأصل و0 للموسّع. خطأ التتبع (أمام/جانب/دوران): الأصل 0.0384/0.0386/0.0378 والموسّع 0.0385/0.0391/0.0375. G1، 12 حلقة: 0 سقوط للاثنين، 0.0482/0.1124/0.2725 مقابل 0.0483/0.1126/0.2725. الأصل float64 مقابل float32 يعطي نفس حجم الفرق، فالفروق ضوضاء تقريب.
-- اختبار التطابق الرسمي للمشروع (WASM مقابل fixtures من MuJoCo C، 200 خطوة تحكم، tolerance 1e-5) مع الأوزان الموسّعة: نجح لـ go1-walk وgo1-walk-push وgo1-walk-rough وgo1-getup وg1-walk. أكبر خطأ في الفعل: 2.6e-7 (G1) و2.7e-7 (go1-walk) و3.6e-7 (push) و4.2e-7 (rough وgetup). أكبر خطأ في qpos: 7e-10. (اضطررنا لتعطيل تأكيد hash الملف لأن الملف تغيّر، وكل شيء آخر بلا تغيير.)
-- حلقة مغلقة في MuJoCo WASM (node)، 10 ثوان: الكلب بالأمر (1,0,0) يصل الأصل والموسّع إلى x=9.26 m وy=0.26 وأدنى ارتفاع للقاعدة 0.281 m وخطأ السرعة 0.0431، متطابقان حتى الخانات المطبوعة، وكذلك الأوامر الثلاثة الأخرى. G1 بسرعة 0.8 m/s: x=7.11 للاثنين وارتفاع 0.742 للاثنين. (التراكم في matmul كان float64 في هذا التشغيل.)
+Re-verified in the audit: the Go1 parameter counts follow from the architecture (192,408 and 2,735,640). The G1 architecture is not in this package, so its counts are not re-derived. Everything else in this section comes from earlier run logs; the sources and result files were lost in a sandbox reset, so it needs a re-run to be re-verified.
 
-### 3.3 سلبية موثقة: المسارات الطويلة
+- Python with MuJoCo C 3.17, float32: logit gap on random observations 6.7e-6 (dog) and 1.8e-6 (G1), and about 1e-6 on the states the policy visits.
+- Behavior (500 steps, random commands): dog, 40 episodes, 0 falls for the original and 0 for the widened policy. Tracking error (forward/lateral/yaw): original 0.0384/0.0386/0.0378 and widened 0.0385/0.0391/0.0375. G1, 12 episodes: 0 falls for both, 0.0482/0.1124/0.2725 versus 0.0483/0.1126/0.2725. Original float64 versus float32 gives a difference of the same size, so the differences are rounding noise.
+- The project's official parity test (WASM versus MuJoCo C fixtures, 200 control steps, tolerance 1e-5) with the widened weights: passed for go1-walk, go1-walk-push, go1-walk-rough, go1-getup and g1-walk. Largest action error: 2.6e-7 (G1), 2.7e-7 (go1-walk), 3.6e-7 (push), 4.2e-7 (rough and getup). Largest qpos error: 7e-10. (We had to disable the file hash assertion because the file changed; everything else was unchanged.)
+- Closed loop in MuJoCo WASM (node), 10 seconds: the dog with command (1,0,0) reaches x=9.26 m and y=0.26 with minimum base height 0.281 m and velocity error 0.0431 for both the original and the widened policy, identical to the printed digits, and likewise for the other three commands. G1 at 0.8 m/s: x=7.11 for both and height 0.742 for both. (The matmul accumulation was float64 in this run.)
 
-في float32 تنحرف عدة أوامر: qpos gap يتجاوز 1e-3 بعد نحو 100 إلى 400 خطوة (بعض الأوامر تبقى متطابقة 500 خطوة). ديناميكا التماس في المشي تضخّم خطأ 1e-7. حتى الأصل float32 مقابل الأصل float64 ينحرف بنفس الشكل. إذن: الأفعال في الخطوة الواحدة تتطابق على 1e-7 إلى 1e-6 والإحصاءات تتطابق، لكن إعادة تشغيل إطار بإطار لمسار طويل لا تتطابق. النظام فوضوي، فنقول "نفس الدالة ونفس السلوك" فقط.
+### 3.3 Documented negative: long trajectories
 
-### 3.4 الصفحة الحية
+In float32 several commands drift: the qpos gap exceeds 1e-3 after about 100 to 400 steps (some commands stay identical for 500 steps). Contact dynamics in walking amplify a 1e-7 error. Even the original in float32 versus the original in float64 drifts in the same way. So: single-step actions match to 1e-7 to 1e-6 and the statistics match, but a frame-by-frame replay of a long trajectory does not match. The system is chaotic, so we say "same function and same behavior" only.
 
-صفحة weeble الموسّعة (التوسيع يتم داخل المتصفح عند التحميل) حُمّلت في Chrome headless وظهر الكلب واقفا (لقطة شاشة فحصتها بصريا)، لكن **لم نختبر مشيا فعليا من واجهة الصفحة**، دليل المشي هو تشغيل node WASM أعلاه. الكلب الموسّع يكلف نحو 16 ms لكل خطوة تحكم في JS (الأصل 0.4 ms) والميزانية 20 ms عند 50 Hz، فقد يعمل جهاز بطيء بحركة بطيئة.
+### 3.4 The live page
 
-## 4. الحدود (Limitations)
+The widened weeble page (widening happens inside the browser at load time) was loaded in headless Chrome and showed the dog standing (a screenshot we inspected visually), but **we did not test actual walking from the page interface**; the evidence for walking is the node WASM run above. The widened dog costs about 16 ms per control step in JS (original 0.4 ms) against a budget of 20 ms at 50 Hz, so a slow device may only manage slow motion. The weeble and LunarLander page sources are not in this package (see `code/weeble/README.md`).
 
-- الوراثة تحفظ الدالة ولا تضيف مهارة، والسعة الجديدة ميتة بدون تدريب مع تشويش (انظر الورقة 5).
-- seed واحد للاختبارات السلوكية، وسياسات MLP فقط في هذه الورقة.
-- لا نجري أي تدريب. أي استخدام لاحق للوراثة كبداية دافئة هو عمل مستقبلي خارج النطاق.
-- نسخة JS من LunarLander تقريب لـ Gymnasium وليست مطابقة له.
+## 4. Limitations
 
-## 5. الأعمال المرتبطة (Related Work)
+- Inheritance preserves the function and adds no skill. Without symmetry-breaking noise the new capacity stays dead (see paper 5).
+- Single seed for the behavioral tests, and MLP policies only in this paper.
+- We run no training. Any later use of inheritance as a warm start is future work outside the scope.
+- The JS version of LunarLander approximates Gymnasium and does not match it.
 
-- Net2Net: Accelerating Learning via Knowledge Transfer (Chen, Goodfellow, Shlens 2015). https://arxiv.org/abs/1511.05641. هو الأصل الرياضي لقاعدة "Net2WiderNet" (تكرار الخلايا مع قسمة الأوزان الخارجة). نحن لا ندّعي اختراع القاعدة.
-- موقعنا: التطبيق على سياسات embodied/RL حية، والصياغة كتحويل نشر (deployment) بصفر تدريب، والتحقق bit-level المغلق الحلقة (أصل مقابل موسّع على نفس seeds وفي المحاكي وفي المتصفح).
+## 5. Related work
+
+- Net2Net: Accelerating Learning via Knowledge Transfer (Chen, Goodfellow, Shlens 2015). https://arxiv.org/abs/1511.05641. It is the mathematical origin of the "Net2WiderNet" rule (copy units and divide the outgoing weights). We do not claim to have invented the rule.
+- Our position: applying it to live embodied/RL policies, framing it as a zero-training deployment transform, and closed-loop bit-level verification (original versus widened on the same seeds, in the simulator and in the browser).

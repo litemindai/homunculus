@@ -1,48 +1,46 @@
-# التفسير الهندسي البصري للأوزان: "ارسم النموذج لا تدربه"
+# A Visual-Geometric View of Weights: Draw the Model, Do Not Train It
 
-**A Visual-Geometric View of Weights: Draw the Model, Do Not Train It**
+![Homunculus family](cover.jpg)
 
-![عائلة هومونكلوس](cover.jpg)
+*The original small fly gives the giant fly the jewel of knowledge: the small one taught the large one without training, and the reverse holds inside the family.*
 
-*الذبابة الصغيرة الأصلية تعطي الذبابة العملاقة جوهرة المعرفة — الصغير علّم الكبير دون تدريب، والعكس يصح داخل العائلة.*
+> Status: internal lab report, 28 November 2026. Numbers come from `results/clust2_results.jsonl` and `results/clust4_results.jsonl` and from the shrinking files. MLP hidden dimension only in the new shrinking experiments. Single seed, no training.
 
+## Abstract
 
-> الحالة: تقرير مختبري داخلي، 28 نوفمبر 2026. الأرقام من clust2/clust4 ومن ملفات التصغير. MLP hidden فقط في تجارب التصغير الجديدة. seed واحد، بلا تدريب.
+We describe tiling as a geometric operation on weight space: a weight matrix is an image, and widening is **nearest-neighbor upsampling** of the rows, with a 1/k scale on the outgoing matrix. Its inverse, shrinking, is **area-average downscaling**. On a tiled (blocky) image the inverse is exact: round-trip error 0 over 91,131,072 weights. On the natural model Falcon-H1-Tiny-90M the image is not tiled: the relative round-trip error is 0.45 to 0.52 at a 25% cut, 0.67 to 0.72 at 50% and 0.84 to 0.87 at 75% (SVD, which is a low-rank approximation and not a tiling test, gives lower values). We tried shrinking the canvas by interpolation with a smart ordering of neurons (nearest-neighbor chain and PCA on neuron activity) and with hard and soft binning: ordering sometimes helps, but the result stays far from importance pruning (KL 3.74 to 7.19 at 25% versus 0.77; pca soft at 7.19 is worse than interpolation without ordering at 5.56). The "shrink the image" idea did not work on the natural model, and this is the limit that draws the boundary of the theory.
 
-## الملخص
+## 1. Introduction: the weight canvas
 
-نصف التبليط (tiling) كعملية هندسية على فضاء الأوزان: مصفوفة الأوزان صورة، والتوسيع **تكبير بأقرب جار** (nearest-neighbor upsampling) للصفوف، مع مقياس 1/k على المصفوفة الخارجة. عكسه، التصغير، هو **تصغير بمتوسط المساحة** (area-average downscale). على صورة مبلّطة (blocky) العملية الراجعة دقيقة: خطأ الذهاب والعودة 0 على 91,131,072 وزن. على النموذج الطبيعي Falcon-H1-Tiny-90M الصورة ليست مبلّطة: خطأ الذهاب والعودة النسبي 0.45 إلى 0.52 عند قص 25%، و0.67 إلى 0.72 عند 50%، و0.84 إلى 0.87 عند 75%. جرّبنا تصغير اللوحة بالاستيفاء مع ترتيب ذكي للعصبونات (nearest-neighbor chain وPCA على نشاط العصبونات) وبتجميع صلب وناعم: الترتيب يحسّن، لكن النتيجة تبقى بعيدة عن القص بالأهمية (KL 3.74 إلى 7.19 عند 25% مقابل 0.77؛ و pca soft عند 7.19 أسوأ من الاستيفاء بلا ترتيب 5.56). فكرة "تصغير الصورة" لم تنجح على النموذج الطبيعي، وهذا هو الحد الذي يرسم نطاق النظرية.
+A suggestion from the user: think of the layers as a canvas on which energy is spread from red to violet, the numbers between are gradients, and shrinking is drawing a smaller copy of the canvas. This is a useful frame because it gives two measurable questions: (1) is the canvas tiled to begin with? (2) if not, can reordering the rows make it close to tiled?
 
-## 1. المقدمة: لوحة الأوزان
+## 2. Method
 
-اقتراح المستخدم: اعتبر الطبقات لوحة مرسوم عليها توزّع الطاقة من الأحمر إلى البنفسجي، والأرقام بينها تدرّجات، والتصغير هو رسم نسخة أصغر من اللوحة. هذا إطار مفيد لأنه يعطي سؤالين قابلين للقياس: (1) هل اللوحة مبلّطة أصلا؟ (2) إن لم تكن، هل ترتيب الصفوف يمكن أن يجعلها قريبة من مبلّطة؟
+For an MLP layer with matrices `gate` and `up` (768 x 512) and `down` (512 x 768) in Falcon-H1-Tiny-90M, we split the neurons into K groups and then:
 
-## 2. الطريقة
+- the new `gate` and `up` = the **mean** of the group's rows (this is the area average);
+- the new `down` = the **sum** of the group's columns (this is the 1/k scale inverted: when the copies are identical, the sum is k times the original column).
 
-لطبقة MLP بمصفوفات `gate` و`up` (768 x 512) و`down` (512 x 768) في Falcon-H1-Tiny-90M، نختار تقسيم العصبونات إلى K مجموعة ثم:
+If a group consists of exactly identical copies the result is exact. Otherwise the approximation is the measured error.
 
-- `gate` و`up` الجديدتان = **متوسط** صفوف المجموعة (هذا هو area-average).
-- `down` الجديدة = **مجموع** أعمدة المجموعة (هذا هو مقياس 1/k معكوسا: عندما تكون النسخ متطابقة يساوي المجموع k مرة العمود الأصلي).
+Grouping methods compared (same metrics and data):
 
-إذا كانت المجموعة نسخا متطابقة تماما فالنتيجة دقيقة. غير ذلك، التقريب هو الخطأ المقاس.
+- `interp`: neighbors by original index (the order is arbitrary).
+- `interps`: order by importance, then group neighbors.
+- `nn`: order by a nearest-neighbor chain on cosine similarity of activation profiles over the calibration data, then group neighbors.
+- `pca`: order by the first principal component of the activation profiles.
+- `hard`: integer bins. `soft`: fractional overlap between bins (rescaling like images).
+- `SVD`: low-rank approximation of each matrix with the same parameter budget (optimal in the energy sense).
+- `gu`, `gud` and `act`: k-means on gate+up weights, on gate+up+down weights, or on activation profiles.
+- `+rf` ("refit"): after grouping, `down_proj` is re-solved by a closed-form regularized least-squares fit against the original MLP output on 96 sequences from the training split (`refit` in `code/falcon/clust.py`). It is not gradient training, but it uses calibration data.
 
-طرق التقسيم المقارنة (نفس المقاييس والبيانات):
+Metrics: val CE on held-out Shakespeare text (original 4.989), KL(orig||pruned) averaged over 11 diverse prompts, top-1 agreement, and greedy generation drift on 6 inputs. Calibration on 24 sequences x 64 tokens of Shakespeare.
 
-- `interp`: مجموعات متجاورة بالفهرس الأصلي (الترتيب اعتباطي).
-- `interps`: ترتيب حسب الأهمية ثم تجميع المتجاورات.
-- `nn`: ترتيب سلسلة أقرب جار بتشابه cosine لملفات التنشيط على بيانات المعايرة، ثم تجميع المتجاورات.
-- `pca`: ترتيب حسب أول مكوّن رئيسي لملفات التنشيط.
-- `hard`: صناديق صحيحة. `soft`: تداخل كسري بين الصناديق (إعادة تحجيم مثل الصور).
-- `SVD`: تقريب منخفض الرتبة لكل مصفوفة بنفس ميزانية المعاملات (الأمثل بمعيار الطاقة).
-- `gu` و`gud` و`act`: k-means على أوزان gate+up، أو على gate+up+down، أو على ملفات التنشيط.
+## 3. Results
 
-المقاييس: val CE على نص Shakespeare محجوز (الأصل 4.989)، KL(orig||pruned) المتوسط على 11 prompt متنوعا، top-1 agreement، وانحراف التوليد greedy على 6 مدخلات. المعايرة على 24 تسلسلا x 64 token من Shakespeare.
+### 3.1 Full shrinking table on MLP hidden (clust2)
 
-## 3. النتائج
-
-### 3.1 الجدول الكامل للتصغير على MLP hidden (clust2)
-
-round-trip = الخطأ النسبي ||W - widen(shrink(W))|| / ||W|| حيث widen ينسخ كل عصبون مدموج إلى أعضاء مجموعته (عمود down مقسوما على حجم المجموعة).
+round-trip = the relative error ||W - widen(shrink(W))|| / ||W||, where widen copies every merged neuron to its group members (the down column divided by the group size).
 
 | method:cut | params kept | val CE | KL | top-1 | gen identical | round-trip rel. error gate/up (mean of 24 layers) | round-trip rel. error down (mean) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -79,7 +77,7 @@ round-trip = الخطأ النسبي ||W - widen(shrink(W))|| / ||W|| حيث wid
 | rand:0.75 | 0.767 | 15.80 | 12.92 | 0.00 | 0 | 0.868 | 0.867 |
 | svd:0.75 | 0.766 | 11.25 | 7.43 | 0.05 | 0 | 0.680 | 0.686 |
 
-### 3.2 ترتيب اللوحة قبل الاستيفاء (clust4)
+### 3.2 Ordering the canvas before interpolation (clust4)
 
 | ordering:binning:cut | val CE | KL | top-1 |
 | --- | --- | --- | --- |
@@ -92,16 +90,16 @@ round-trip = الخطأ النسبي ||W - widen(shrink(W))|| / ||W|| حيث wid
 | pca:hard:0.5 | 11.15 | 7.61 | 0.06 |
 | pca:soft:0.5 | 11.67 | 8.15 | 0.05 |
 
-مقارنات في نفس الحجم (قص 25%): استيفاء بلا ترتيب KL 5.56 وCE 8.20 وtop-1 0.19، ترتيب بالأهمية 4.28/8.38/0.24 (interps)، القص بالأهمية 0.77/5.12/0.57، دمج العناقيد بالسلوك 0.87/5.18/0.61.
+Comparisons at the same size (25% cut): interpolation without ordering KL 5.56, CE 8.20 and top-1 0.19; ordering by importance 4.28/8.38/0.24 (interps); importance pruning 0.77/5.12/0.57; behavior-cluster merging 0.87/5.18/0.61.
 
-### 3.3 قراءة النتائج
+### 3.3 Reading the results
 
-1. **اللوحة الطبيعية ليست مبلّطة.** خطأ الذهاب والعودة لا ينزل عن نحو 0.41 في أي طبقة عند قص 25% لطرق التجميع (الأدنى 0.408 مع k-means على gate+up، والجدول التالي لـ gud)؛ SVD ليس تجميعا وخطؤه أقل (أدنى طبقة 0.293) لأنه تقريب منخفض الرتبة لا بنية تبليط. ومرجع المقارنة: مصفوفة غاوسية عشوائية 768x1024 بنفس k-means تعطي 0.481 عند 25% و0.690 عند 50% و0.853 عند 75%، مقابل 0.454 و0.666 و0.837 لأوزان النموذج الطبيعي، أي أن النموذج الطبيعي لا يبعد عن الضوضاء العشوائية إلا قليلا. المبلّط المبني بالتوسيع يعطي 0 بالضبط.
-2. **الترتيب الذكي يساعد جزئيا.** KL عند 25% ينزل من 5.56 (بلا ترتيب) إلى 3.74 (pca hard) و4.60 (nn hard)، وعند 50% من 10.64 إلى 7.22 (nn). لكنه يبقى أسوأ بكثير من القص بالأهمية (0.77 و2.06). تفسيرنا (ليس مختبرا بتجربة منفصلة): ترتيب أحادي البعد لا يمكن أن يجعل كل عصبون مجاورا لأشبه عصبونات، والتجميع الحر (k-means) يختار مجموعات أفضل من نوافذ متجاورة.
-3. **الناعم لا يتفوق على الصلب.** عند 25%: nn soft CE 7.02 لكن KL 4.73 وtop-1 0.18 مقابل nn hard 7.26/4.60/0.26. عند 50% النتيجتان متطابقتان تماما (9.51/7.22/0.08) لأن الصناديق تنطبق عند مضاعف 2 بالضبط. pca soft أسوأ من pca hard. لا فائز واضح ضمن ضوضاء seed واحد.
-4. **SVD، النسخة المثلى لفكرة الطاقة، تخسر أيضا** عند نفس الميزانية: KL 6.01 عند 25% و7.22 عند 50%. الطاقة في هذا النموذج غير منخفضة الرتبة عبر المصفوفة، هي مركّزة في عصبونات محددة بحسب نشاطها، وهذا ما يحافظ عليه القص بالأهمية.
+1. **The natural canvas is not tiled.** The round-trip error does not go below about 0.41 in any layer at a 25% cut for the grouping methods (lowest 0.408 with k-means on gate+up; the table below is for gud). SVD is not a grouping method and its error is lower (lowest layer 0.293) because it is a low-rank approximation, not a tiling structure. A tiled matrix built by widening gives exactly 0. Reference control: a random Gaussian 768x1024 matrix with the same k-means gives 0.481 at 25%, 0.690 at 50% and 0.853 at 75%, against 0.454, 0.666 and 0.837 for the natural model's weights (gate+up k-means), so the natural model is only slightly farther from tiling than random noise is.
+2. **Smart ordering helps partially.** KL at 25% falls from 5.56 (no ordering) to 3.74 (pca hard) and 4.60 (nn hard), and at 50% from 10.64 to 7.22 (nn). But it stays much worse than importance pruning (0.77 and 2.06). Our interpretation (not tested by a separate experiment): a one-dimensional ordering cannot make every neuron adjacent to its most similar neurons, and free clustering (k-means) picks better groups than contiguous windows.
+3. **Soft does not beat hard.** At 25%: nn soft CE 7.02 but KL 4.73 and top-1 0.18, against nn hard 7.26/4.60/0.26. At 50% the two are identical (9.51/7.22/0.08) because the bins coincide exactly at a multiple of 2. pca soft is worse than pca hard. No clear winner within the noise of one seed.
+4. **SVD, the optimal version of the energy idea, also loses** at the same budget: KL 6.01 at 25% and 7.22 at 50%. The energy in this model is not low-rank across the matrix; it is concentrated in specific neurons according to their activity, and that is what importance pruning preserves.
 
-### 3.4 خطأ الذهاب والعودة لكل طبقة (gud، قص 25%)
+### 3.4 Round-trip error per layer (gud, 25% cut)
 
 | layer | rel. error gate/up | max abs error gate/up |
 | --- | --- | --- |
@@ -130,20 +128,20 @@ round-trip = الخطأ النسبي ||W - widen(shrink(W))|| / ||W|| حيث wid
 | 22 | 0.452 | 0.696 |
 | 23 | 0.409 | 0.640 |
 
-لا توجد طبقة قريبة من الفضاء القابل للعكس: أدنى خطأ نسبي 0.409 (الطبقة 23) وأعلى 0.475 (الطبقة 14). التباين بين الطبقات صغير جدا، لذلك لا يوجد "طبقة مكتشفة" شبه مبلّطة في النموذج الطبيعي.
+No layer is close to the invertible space: the lowest relative error is 0.409 (layer 23) and the highest 0.475 (layer 14). The variation between layers is very small, so there is no "discovered layer" that is nearly tiled in the natural model.
 
-## 4. الحدود
+## 4. Limitations
 
-- MLP hidden فقط. لم تُختبر الصور الهندسية على attention وMamba بهذه الطرق.
-- identity "re-widen يعطي نفس دالة النموذج المصغر" صحيحة بالبناء الجبري (نسخ العصبونات وقسمة عمود down على حجم المجموعة)، لكننا **لم نشغّل forward pass منفصلا** على الشبكة المعاد توسيعها. أرقام CE وKL هي للنموذج المصغر.
-- كل شيء بدون تدريب (قيد صارم). seed واحد في k-means وفي المعايرة. معايرة على نص ضيق (Shakespeare) مع فحص التعميم بـ11 prompt متنوعا.
-- ترتيب nn هو chain جشع، ليس حلّا مثاليا لمسألة الترتيب (TSP-like).
-- الملف المرفق `falcon_energy_map.png` هو التمثيل البصري لأهمية العصبونات (انظر الورقة 3).
+- MLP hidden only. The geometric picture was not tested on attention and Mamba with these methods.
+- The identity "re-widening gives the same function as the shrunken model" is true by algebraic construction (copy the neurons and divide the down column by the group size), but we **did not run a separate forward pass** on the re-widened network. The CE and KL numbers are for the shrunken model.
+- Everything is without training (hard constraint). One seed for k-means and for calibration. Calibration on a narrow text (Shakespeare) with a generalization check on 11 diverse prompts.
+- The nn ordering is a greedy chain, not an optimal solution of the ordering problem (TSP-like).
+- The attached file `falcon_energy_map.png` is the visual representation of neuron importance (see paper 3).
 
-## 5. الأعمال المرتبطة
+## 5. Related work
 
-- Net2Net (2015): https://arxiv.org/abs/1511.05641. تكرار الخلايا مع قسمة أوزان الخروج (Net2WiderNet).
-- Git Re-Basin: Merging Models Modulo Permutation Symmetries (2022): https://arxiv.org/abs/2209.04836. الأساس لفكرة أن ترتيب العصبونات اعتباطي (permutation symmetry)، ولذلك لا معنى للتجاور بالفهرس قبل إعادة الترتيب.
-- Deep Compression (2015): https://arxiv.org/abs/1510.00149. weight sharing بالتجميع.
-- SVD كأمثل تقريب منخفض الرتبة (Eckart-Young). 
-- موقعنا: صياغة التبليط كتكبير/تصغير صورة، مع قياس خطأ الذهاب والعودة كـ"درجة قابلية التبليط" لكل طبقة، وبحث مباشر عن أي طبقة شبه مبلّطة (لم نجد).
+- Net2Net (2015): https://arxiv.org/abs/1511.05641. Copy units and divide the outgoing weights (Net2WiderNet).
+- Git Re-Basin: Merging Models Modulo Permutation Symmetries (2022): https://arxiv.org/abs/2209.04836. The basis for the idea that neuron order is arbitrary (permutation symmetry), which is why adjacency by index means nothing before reordering.
+- Deep Compression (2015): https://arxiv.org/abs/1510.00149. Weight sharing by clustering.
+- SVD as the optimal low-rank approximation (the Eckart-Young theorem; a standard result, no link given).
+- Our position: framing tiling as image upscaling and downscaling, with the round-trip error measured as a per-layer "tilability score", and a direct search for any nearly tiled layer (we found none).

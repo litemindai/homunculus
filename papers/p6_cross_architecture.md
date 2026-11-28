@@ -1,60 +1,57 @@
-# التجارب عبر المعماريات: weeble وopenpilot وFalcon-H1
+# Cross-Architecture Experiments: MuJoCo Policies, a Driving Model, and a Hybrid LLM
 
-**Cross-Architecture Experiments: MuJoCo Policies, a Driving Model, and a Hybrid LLM**
+![Homunculus family](cover.jpg)
 
-![عائلة هومونكلوس](cover.jpg)
+*The original small fly gives the giant fly the jewel of knowledge: the small one taught the large one without training, and the reverse holds inside the family.*
 
-*الذبابة الصغيرة الأصلية تعطي الذبابة العملاقة جوهرة المعرفة — الصغير علّم الكبير دون تدريب، والعكس يصح داخل العائلة.*
+> Status: internal lab report, 28 November 2026. Numbers come from the result files and from measurement reports sent today. Single seed, no training.
 
+## Abstract
 
-> الحالة: تقرير مختبري داخلي، 28 نوفمبر 2026. الأرقام من ملفات النتائج ومن تقارير القياس المرسلة اليوم. seed واحد، بلا تدريب.
+We applied exact duplication-tiling to three families: (1) MLP control policies (LunarLander, and the Go1 dog and G1 humanoid from weeble on MuJoCo), (2) the small openpilot driving model (34.3M), (3) the hybrid LLM Falcon-H1-Tiny-90M (attention + Mamba2 + MLP, from 91.1M to 273M). Every widening preserved the function within floating-point noise. On Falcon we also measured three shrinking paths without training: importance pruning, clustering/SVD/interpolation, and Q4/Q8 quantization. Conclusion: widening is exact on every architecture tried, but exact shrinking is possible only for widened models, and the natural model has no tiling structure. The best training-free shrinking we found is importance pruning (activity x weight norm) or activity-based clustering (the two are close).
 
-## الملخص
+## 1. Introduction
 
-طبّقنا التوسيع الدقيق بالتكرار (duplication-tiling) على ثلاث عائلات: (1) سياسات تحكم MLP (LunarLander، وكلب Go1 وإنسان G1 من weeble على MuJoCo)، (2) نموذج قيادة openpilot الصغير (34.3M)، (3) LLM هجين Falcon-H1-Tiny-90M (attention + Mamba2 + MLP، من 91.1M إلى 273M). كل التوسيعات حفظت الدالة ضمن ضوضاء الفاصلة العائمة. في Falcon أيضا قسنا ثلاثة مسارات تصغير بلا تدريب: القص بالأهمية، التجميع وSVD والاستيفاء، والتكميم Q4/Q8. الخلاصة: التوسيع دقيق على كل المعماريات المجرّبة، لكن التصغير الدقيق ممكن فقط للنماذج الموسّعة، ولا يوجد بنية تبليط في النموذج الطبيعي. أفضل تصغير بلا تدريب وجدناه هو القص بالأهمية (نشاط x معيار الوزن) أو التجميع بحسب النشاط (متقاربان).
+The user's question: does the method apply to different models, on which architectures, and what are its limits? We give the answer for each family with measured results, including the negatives.
 
-## 1. المقدمة
+## 2. weeble: MuJoCo policies (Go1 and G1) and LunarLander
 
-سؤال المستخدم: هل تنطبق الطريقة على نماذج مختلفة، وعلى أي معماريات، وما حدودها؟ نعرض الجواب لكل عائلة بنتائج مقاسة، مع سلبياتها.
+Measurement details are in paper 1. Summary: LunarLander 4,996 -> 69,124 parameters, 0 of 1000 episodes differ, 96.4% success on 1000 seeds. Go1 192,408 -> 2,735,640 and G1 224,954 -> 2,865,722, logit gap 6.7e-6 and 1.8e-6 in float32, 0 falls in 40 episodes (dog) and 12 episodes (G1), and the WASM equivalence test passed with a maximum action error of 4.2e-7. The negative: long trajectories do not match frame by frame (contact-dynamics chaos, even the original in float32 versus float64).
 
-## 2. weeble: سياسات MuJoCo (Go1 وG1) وLunarLander
+## 3. openpilot: a driving model (feasibility and accuracy study)
 
-تفاصيل القياسات في الورقة 1. ملخص: LunarLander 4,996 -> 69,124 معامل، 0 من 1000 حلقة تختلف، نجاح 96.4% على 1000 seed. Go1 192,408 -> 2,735,640 وG1 224,954 -> 2,865,722، logit gap 6.7e-6 و1.8e-6 في float32، 0 سقوط في 40 حلقة (كلب) و12 حلقة (G1)، ونجاح اختبار تطابق WASM مع أخطاء فعل أقصاها 4.2e-7. السلبية: المسارات الطويلة لا تتطابق إطارا بإطار (فوضى ديناميكا التماس، حتى الأصل float32 مقابل float64).
-
-## 3. openpilot: نموذج قيادة (دراسة جدوى ودقة)
-
-- المصدر العامل: https://huggingface.co/commaai/openpilot_driving_models (ترخيص بطاقة النموذج MIT)، النموذج الصغير ذو الحالة `26ada517-d522-4c97-b358-c91c34bf40b1/16384/big_driving_supercombo.onnx`، 69.7 MB، sha256 `350a47ea36e554fb71634c7361b2c2a2a3da07ecb211a4c6cff3d2c3013d1d82`. ملف النموذج على master هو git-LFS pointer لا يمكن تنزيله (كائن LFS غير موجود).
-- المواصفات: 34.3M معامل (fp16)، 441 عقدة (61 Conv، 42 Gemm، 42 MatMul، 37 Gelu، 33 LayerNorm، 5 Softmax)، مدخلان: إطاران من الكاميرا uint8 [2,6,128,256] وطوابير الحالة. الشرح: https://blog.comma.ai/0112release/ ، الكود: https://github.com/commaai/openpilot (MIT).
-- المتصفح: يعمل في onnxruntime-web 1.31.1 (WASM بخيط واحد) داخل Chrome headless: تحميل 2.3 ثانية، و273 إلى 342 ms لكل إطار، وأول 8 مخرجات مطابقة بالبت لـ Python onnxruntime على نفس المدخل. (CPU بايثون 31 ms للإطار. WebGPU لم يُختبر.)
-- التوسيع الدقيق على رسم ONNX: 30 من 37 كتلة GELU-MLP وُسّعت 4x (hidden فقط): 34.3M -> 108.2M معامل. فرق المخرجات عن الأصل على مدخلات عشوائية 0.031 على مخرجات بحجم نحو 69 و4.9e-4 على feature state. الضابط (الأصل نفسه مع تعطيل تحسينات ONNX مقابل تفعيلها) يعطي 0.0625 و1.9e-3، فالفرق دون ضوضاء fp16. زمن CPU الموسّع 90 ms مقابل 31 ms. الملف الموسّع 217 MB، ثقيل على الاستضافة المجانية.
-- لم يُوسَّع: 6 أزواج depthwise conv وزوج Mul-conv واحد (تخطّاها النموذج الأولي، لا نقول إنها مستحيلة)، وكذلك residual وLayerNorm وattention في ذلك النموذج الأولي. عمل Falcon يشير إلى أن التكرار يمر عبر LayerNorm لأن متوسطه وتباينه لا يتغيران بتكرار كل إحداثي، لكنه غير مختبر على هذا النموذج.
-- **لم يُبنَ عرض قيادة مرئي.** يتطلب فيديو comma2k19 (MIT، https://github.com/commaai/comma2k19) ومعالجة YUV وتحليل مخرجات المسار، وسيكون open-loop (رسم المسار المتوقع على الفيديو) وليس قيادة مغلقة الحلقة. الجهد التقديري 3 إلى 5 ساعات. هذه الأرقام من سجلات تشغيل سابق في بيئة أُعيد ضبطها لاحقا، والملفات قابلة لإعادة البناء، لكن الأرقام هنا من سجلاتي لا من إعادة تشغيل اليوم.
+- Working source: https://huggingface.co/commaai/openpilot_driving_models (model card license MIT), the small stateful model `26ada517-d522-4c97-b358-c91c34bf40b1/16384/big_driving_supercombo.onnx`, 69.7 MB, sha256 `350a47ea36e554fb71634c7361b2c2a2a3da07ecb211a4c6cff3d2c3013d1d82`. The model file on master is a git-LFS pointer that cannot be downloaded (the LFS object does not exist).
+- Specification: 34.3M parameters (fp16), 441 nodes (61 Conv, 42 Gemm, 42 MatMul, 37 Gelu, 33 LayerNorm, 5 Softmax), two inputs: two camera frames uint8 [2,6,128,256] and state queues. Explanation: https://blog.comma.ai/0112release/ , code: https://github.com/commaai/openpilot (MIT).
+- Browser: runs in onnxruntime-web 1.31.1 (single-thread WASM) inside headless Chrome: 2.3 seconds to load, 273 to 342 ms per frame, and the first 8 outputs are bit-identical to Python onnxruntime on the same input. (Python CPU 31 ms per frame. WebGPU was not tested.)
+- Exact widening on the ONNX graph: 30 of 37 GELU-MLP blocks were widened 4x (hidden only): 34.3M -> 108.2M parameters. The output difference from the original on random inputs is 0.031 on outputs of magnitude about 69 and 4.9e-4 on the feature state. The control (the original itself with ONNX optimizations disabled versus enabled) gives 0.0625 and 1.9e-3, so the difference is below fp16 noise. Widened CPU time 90 ms versus 31 ms. The widened file is 217 MB, heavy for free hosting.
+- Not widened: 6 depthwise conv pairs and one Mul-conv pair (the prototype skipped them, we do not say they are impossible), and also the residual, LayerNorm and attention in that prototype. Falcon work suggests that duplication passes through LayerNorm because its mean and variance do not change when every coordinate is duplicated, but this is untested on this model.
+- **No visual driving demo was built.** It would need comma2k19 video (MIT, https://github.com/commaai/comma2k19), YUV processing and path-output parsing, and it would be open-loop (drawing the predicted path on video), not closed-loop driving. Estimated effort 3 to 5 hours. These numbers come from logs of an earlier run in an environment that was later reset. The files can be rebuilt, but the numbers here are from my logs, not from a re-run today.
 
 ## 4. Falcon-H1-Tiny-90M
 
-النموذج الرسمي https://huggingface.co/tiiuae/Falcon-H1-Tiny-90M-Instruct: 91,131,072 معامل، 24 طبقة، كل طبقة تجمع attention (8 رؤوس، 2 kv، head_dim 64، RoPE) وMamba2 (24 رأسا، d_state 64) وMLP مبوّب، hidden 512، vocab 32,768.
+The official model https://huggingface.co/tiiuae/Falcon-H1-Tiny-90M-Instruct: 91,131,072 parameters, 24 layers, each layer combining attention (8 heads, 2 kv, head_dim 64, RoPE), Mamba2 (24 heads, d_state 64) and a gated MLP, hidden 512, vocab 32,768.
 
-### 4.1 دقة التوسيع (خمسة محاور)
+### 4.1 Widening accuracy (five axes)
 
-انظر الجدول التفصيلي في الورقة 5. الخلاصة: كل محور يعطي فرق logits حول 1.1e-4 إلى 2.8e-4 مقابل ضوضاء float32 مقابل float64 1.85e-4، وتوليد greedy 15/15 متطابق عند inner-all k=2 (165M) وresidual k=3 (273M) وMLP k=3 (148M).
+See the detailed table in paper 5. Summary: every axis gives a logit difference of about 1.1e-4 to 2.8e-4 against float32-versus-float64 noise of 1.85e-4, and greedy generation is 15/15 identical for inner-all k=2 (165M), residual k=3 (273M) and MLP k=3 (148M).
 
-### 4.2 ثلاثة أسئلة بثلاثة نماذج
+### 4.2 Three questions on three models
 
-نفس الإعداد (HF transformers float32، قالب chat، greedy، حتى 60 token) لثلاثة نماذج: الأصل 91,131,072، inner-all k=2 165,459,840، residual k=3 273,174,720. **6 من 6 أزواج (3 أسئلة x نموذجان موسّعان مقابل الأصل) متطابقة token بـ token** (الملف الخام results/qa_*.json؛ تصحيح بعد التدقيق: النسخة السابقة قالت 9 من 9 وهذا عدّ خاطئ). الإجابات (عن الأصل، والاثنان الآخران نفسها):
+The same setup (HF transformers float32, chat template, greedy, up to 60 tokens) for three models: the original 91,131,072, inner-all k=2 165,459,840, residual k=3 273,174,720. **6 of 6 pairs (3 questions x 2 widened models versus the original) are identical token by token** (raw file `results/qa_*.json`; correction after the audit: the earlier version said 9 of 9, which was a wrong count). The answers (for the original; the other two are the same):
 
-- "Why is the sky blue? Answer in two sentences." (55 token): "The sky appears blue because of the scattering of sunlight by the gases in the Earth's atmosphere, primarily nitrogen and oxygen. The scattering of sunlight by these gases causes the light to be dispersed into its constituent colors, resulting in a blue appearance." (كتب جملتين مفصولتين بسطر فارغ، والمحتوى متوسط لنموذج 90M.)
-- سؤال القطار (60 ميلا في 1.5 ساعة): قُطعت الإجابة عند حد 60 token قبل ظهور الرقم، ولم نشغّل بحد أطول، فلا ندّعي أنه يصل إلى 40 mph.
-- قصيدة الصقر: "In twilight's hush, where desert's glow, A falcon glides, stars in the air. Through winds unseen, it dances with grace, A desert dream, moonlit space."
+- "Why is the sky blue? Answer in two sentences." (55 tokens): "The sky appears blue because of the scattering of sunlight by the gases in the Earth's atmosphere, primarily nitrogen and oxygen. The scattering of sunlight by these gases causes the light to be dispersed into its constituent colors, resulting in a blue appearance." (It wrote two sentences separated by a blank line, and the content is average for a 90M model.)
+- The train question (60 miles in 1.5 hours): the answer was cut at the 60-token limit before the number appeared, and we did not run with a longer limit, so we do not claim it reaches 40 mph.
+- The falcon poem: "In twilight's hush, where desert's glow, A falcon glides, stars in the air. Through winds unseen, it dances with grace, A desert dream, moonlit space."
 
-### 4.3 صفحة العرض الحية
+### 4.3 The live demo page
 
-صفحة من 5 ملفات (428 KB) تحمّل الأوزان (182 MB) من Hugging Face عند النقر وتوسّع داخل المتصفح. اختُبرت محليا في Chrome headless بتحميل حقيقي: توليد 30 token للأصل والموسّع: 30/30 متطابقة، max logit diff 0.00e+00، 165.5M معامل، 125 ms/token للأصل و226 ms/token للموسّع. اختُبر المحور MLP فقط (119.4M) وinner-all k=2 في المتصفح، أما residual فاختُبر في node فقط. محاولة الاستضافة على demo-6776: الملفات الخمسة تعمل لكن تحميل الأوزان من Hugging Face فشل (`Failed to fetch`) في متصفح الفاحص، وأضفنا مسارا احتياطيا إلى مرآة hf-mirror.com (تحققنا من CORS والحجم). لم نؤكد نجاح الصفحة المستضافة بعد الإصلاح وقت كتابة هذا التقرير.
+A page of 5 files (428 KB) downloads the weights (182 MB) from Hugging Face on click and widens them inside the browser. It was tested locally in headless Chrome with a real download: 30-token generation for the original and the widened model: 30/30 identical, max logit diff 0.00e+00, 165.5M parameters, 125 ms/token for the original and 226 ms/token for the widened one. Only the MLP axis (119.4M) and inner-all k=2 were tested in the browser; residual was tested in node only. An attempt to host it on demo-6776: the five files work but the weight download from Hugging Face failed (`Failed to fetch`) in the checker's browser, and we added a fallback path to the hf-mirror.com mirror (we checked CORS and size). We did not confirm that the hosted page works after the fix at the time of writing this report.
 
-### 4.4 التصغير بلا تدريب (قياسات MLP hidden وبقية المحاور)
+### 4.4 Training-free shrinking (MLP hidden measurements and the other axes)
 
-المقاييس: val CE وKL وtop-1 وانحراف التوليد. الأصل: CE 4.989 وKL 0 وtop-1 1.0.
+Metrics: val CE, KL, top-1 and generation drift. The original: CE 4.989, KL 0 and top-1 1.0.
 
-#### أ) قص بالأهمية مقابل العشوائي على كل محور (الورقة 3)
+#### a) Importance versus random pruning on each axis (paper 3)
 
 | config (axis:method:cut) | params kept | val CE | KL(orig||pruned) | top-1 agree | gen identical (of 6) | gen prefix frac |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -95,7 +92,7 @@
 | all:random:0.75 | 0.427 | 21.65 | 17.90 | 0.00 | 0 | 0.00 |
 | all:importance:0.75 | 0.427 | 11.20 | 9.24 | 0.00 | 0 | 0.00 |
 
-#### ب) مقارنة الطرق على MLP hidden: أهمية، عشوائي، تجميع، تعويض، استيفاء، SVD (الورقة 2)
+#### b) Method comparison on MLP hidden: importance, random, clustering, refit, interpolation, SVD (paper 2)
 
 | method:cut | params kept | val CE | KL | top-1 | gen identical | round-trip rel. error gate/up (mean of 24 layers) | round-trip rel. error down (mean) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -132,7 +129,7 @@
 | rand:0.75 | 0.767 | 15.80 | 12.92 | 0.00 | 0 | 0.868 | 0.867 |
 | svd:0.75 | 0.766 | 11.25 | 7.43 | 0.05 | 0 | 0.680 | 0.686 |
 
-#### ج) التكميم والتراكب (الورقة 4)
+#### c) Quantization and stacking (paper 4)
 
 | config | params kept | val CE | KL | top-1 | gen identical | gen prefix frac |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -145,7 +142,7 @@
 | imp>q4:0.25 | 0.922 | 6.95 | 4.385 | 0.22 | 0 | 0.03 |
 | q4>imp:0.25 | 0.922 | 7.05 | 4.359 | 0.25 | 0 | 0.05 |
 
-#### د) استيفاء مرتّب (الورقة 2)
+#### d) Ordered interpolation (paper 2)
 
 | ordering:binning:cut | val CE | KL | top-1 |
 | --- | --- | --- | --- |
@@ -158,7 +155,7 @@
 | pca:hard:0.5 | 11.15 | 7.61 | 0.06 |
 | pca:soft:0.5 | 11.67 | 8.15 | 0.05 |
 
-### 4.5 عينات التوليد: الأصل مقابل قص 25% + Q8
+### 4.5 Generation samples: original versus 25% cut + Q8
 
 **1. Prompt:** `Why is the sky blue? Answer in two sentences.`
 
@@ -191,25 +188,25 @@
 - Pruned 25% + Q8: "\"\"\"\n    Returns the nth Fibonacci number.\n    For n where 2 ≤ n ≤ + + + + + + .\n    If n that is not a Fibonacci number it returns "
 
 
-## 5. الحدود (Limitations)
+## 5. Limitations
 
-- seed واحد في كل التجارب. لا تدريب في أي مسار (قيد صارم)، فكل المنحنيات post-training.
-- LLM واحد بحجم 90M. لا نعرف إن كانت النتائج تتعمم على نماذج أكبر.
-- CE على نص Shakespeare الضيق يخفف الضرر الحقيقي: عينات التوليد تظهر فقدان الحقائق (طرابلس إلى "Libias") رغم CE 5.14 مقابل 4.99. KL على 11 prompt متنوعا هو الفحص الأصدق لدينا، وهو صغير العدد.
-- مسارات التصغير الجديدة (التجميع، SVD، الاستيفاء، التعويض، التكميم) على MLP hidden فقط. القص بالأهمية غُطّي على MLP وMamba وattention.
-- التوليفة act+refit عند 75% لم تكتمل (قُتلت بخطأ ذاكرة نتيجة تشغيل متزامن) والـ 32 إعدادا الأخرى كاملة وصالحة.
-- لا تعويض كامل (OBS/GPTQ) بل خطوة least-squares واحدة لإعادة ضبط down_proj، وهي حل مغلق وليست تدريبا، وهي تفرط في الملاءمة لبيانات المعايرة (KL 1.13 مقابل 0.77 عند 25%).
-- لم نقس سرعة تشغيل حقيقية للتكميم. openpilot: لا عرض مرئي، والأرقام من سجلات قبل إعادة ضبط البيئة.
-- صفحة Falcon المستضافة لم يُؤكد عملها كاملا بعد.
+- One seed in all experiments. No training on any path (a hard constraint), so every curve is post-training.
+- One LLM of size 90M. We do not know whether the results generalize to larger models.
+- CE on the narrow Shakespeare text understates the real damage: the generation samples show loss of facts (Tripoli becomes "Libias") despite CE 5.14 versus 4.99. KL on 11 diverse prompts is our most honest check, and it is a small set.
+- The new shrinking paths (clustering, SVD, interpolation, refit, quantization) cover MLP hidden only. Importance pruning covered MLP, Mamba and attention.
+- The act+refit combination at 75% did not complete (killed by an out-of-memory error from a concurrent run), and the other 32 settings are complete and valid.
+- No full compensation method: only one least-squares step to refit down_proj, a closed-form solution and not training, and it overfits the calibration data (KL 1.13 versus 0.77 at 25%).
+- We did not measure real quantized running speed. openpilot: no visual demo, and the numbers come from logs from before the environment reset.
+- The hosted Falcon page has not been confirmed to work fully.
 
-## 6. الأعمال المرتبطة وموقعنا
+## 6. Related work and our position
 
-- Net2Net: https://arxiv.org/abs/1511.05641. هو الأصل الرياضي لتبليط الخلايا وقسمة الأوزان. **موقعنا: التجديد ليس في القاعدة** بل في (1) تطبيقها على سياسات embodied/RL قابلة للمشاهدة، (2) صياغتها كتحويل نشر بصفر تدريب، (3) التحقق bit-exact مغلق الحلقة (أصل مقابل موسّع في المحاكي والمتصفح، والذهاب والعودة 0 على 91,131,072 وزن)، (4) مد القاعدة إلى بنية هجينة (Mamba2 وGQA وresidual stream) وقياس حدّها على النموذج الطبيعي.
-- GPTQ: https://arxiv.org/abs/2210.17323 وAdaRound: https://arxiv.org/abs/2004.10568 (قرارات تقريب موجهة بالخطأ).
-- Deep Compression: https://arxiv.org/abs/1510.00149 (قص وتجميع وتكميم).
-- Git Re-Basin: https://arxiv.org/abs/2209.04836 (تناظر التبديل بين العصبونات).
-- SVD (Eckart-Young) كأمثل تقريب منخفض الرتبة بمعيار الطاقة.
+- Net2Net: https://arxiv.org/abs/1511.05641. The mathematical origin of cell tiling and weight division. **Our position: the novelty is not in the rule** but in (1) applying it to embodied/RL policies that can be watched, (2) framing it as a zero-training deployment transform, (3) bit-exact closed-loop verification (original versus widened in the simulator and the browser, and round-trip 0 over 91,131,072 weights), (4) extending the rule to a hybrid architecture (Mamba2, GQA and the residual stream) and measuring its limit on the natural model.
+- GPTQ: https://arxiv.org/abs/2210.17323 and AdaRound: https://arxiv.org/abs/2004.10568 (rounding decisions guided by error).
+- Deep Compression: https://arxiv.org/abs/1510.00149 (pruning, clustering and quantization).
+- Git Re-Basin: https://arxiv.org/abs/2209.04836 (permutation symmetry between neurons).
+- SVD gives the best low-rank approximation under the energy norm (a standard theorem, no link given).
 
-## 7. عمل مستقبلي (خارج النطاق الحالي، محظور بقيد المستخدم "لا تدريب")
+## 7. Future work (outside the current scope, forbidden by the user's constraint "no training")
 
-قد تُعاد هذه الأفكار لاحقا فقط إذا رُفع القيد: تدريب مع مشاركة أوزان بنية العناقيد، التعويض الكامل بأسلوب GPTQ، والتقطير. لا نوصي بها الآن.
+These ideas could return later only if the constraint is lifted: training with weight sharing in the cluster structure, full GPTQ-style compensation, and distillation. We do not recommend them now.

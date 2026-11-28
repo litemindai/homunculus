@@ -4,7 +4,7 @@
 
 **Training-free exact weight inheritance: widen a trained network by duplicating its units, with the same function, and measure what happens when you try to shrink it back.**
 
-*Status: research notes, 28 November 2026. Single seed, no training anywhere in this repository. Negative results are reported as results.*
+*Status: research notes, 28 November 2026. Single seed. The method and all shrinking experiments use no training. The only training code is `code/falcon/train.py`, a small earlier capacity experiment kept for provenance (paper 5, section 4). Negative results are reported as results.*
 
 ## What this is
 
@@ -39,10 +39,10 @@ Honest limits: tiling preserves the function and adds no skill. Without symmetry
 | Q4 alone (naive per-row RTN, no pruning) | 6.94 | 3.62 | 0.35 |
 
 - Quantization does not create duplicates: 0 of 18,432 gate/up neuron vectors are identical after Q4 or Q8.
-- The natural model has no hidden tile structure: widen(shrink(W)) weight error is 0.45 to 0.52 (SVD, which is not a tiling test, gives 0.35) (relative) at a 25% cut and no layer is close to zero.
+- The natural model has no hidden tile structure: the relative widen(shrink(W)) weight error is 0.45 to 0.52 at a 25% cut (SVD, which is not a tiling test, gives 0.35) and no layer is close to zero.
 - Generation samples show the 25% cut keeps fluency and loses facts. CE understates the damage. See `papers/p3_energy_canvas.md`.
 
-## Papers (Arabic with English technical terms, CC-BY-4.0)
+## Papers (English, CC-BY-4.0)
 
 1. [Neural inheritance](papers/p1_neural_inheritance.md)
 2. [A visual-geometric view of weights](papers/p2_visual_geometric.md)
@@ -58,7 +58,8 @@ Honest limits: tiling preserves the function and adds no skill. Without symmetry
 - `code/falcon/` Falcon-H1 widening, verification, shrinking and pruning scripts (PyTorch + transformers)
 - `code/falcon_demo/` the in-browser Falcon page (pure JavaScript engine, widening happens in the browser)
 - `code/weeble/` notes for the weeble demo (source not included, see that README)
-- `results/` raw result files exactly as produced
+- `code/audit/` and `results/audit/` the scripts and outputs of the independent re-check of the tables and the Q4-alone row (`results/q4_alone.jsonl`)
+- `results/` raw result files exactly as produced. `importance_scores_S.pt` is excluded from git by `.gitignore` (`*.pt`); `code/falcon/heat.py` needs it to redraw the energy map
 - `model_cards/` honest cards for the widened models (weights are not published here)
 
 ## Quickstart
@@ -86,37 +87,3 @@ Widened models use a neutral name pattern: `<base-model>-Homunculus-x<k>`, and a
 ## Cite
 
 See `CITATION.cff`.
-
----
-
-<div dir="rtl">
-
-# هومونكلوس
-
-**وراثة أوزان دقيقة بدون تدريب: وسّع شبكة مدرَّبة بتكرار وحداتها بنفس الدالة تماما، وقِس ماذا يحدث عند محاولة تصغيرها.**
-
-*الحالة: ملاحظات بحثية، 28 نوفمبر 2026. seed واحد، لا يوجد أي تدريب في هذا المستودع. النتائج السلبية مكتوبة كنتائج.*
-
-## ما هذا
-
-خذ شبكة مدرَّبة، كرّر كل وحدة مخفية k مرة، واقسم أوزان الطبقة التالية على k. الشبكة الأوسع تحسب نفس الدالة. بدون بيانات ولا تدريب ولا تسجيل. اختبرنا هذا على سياسات embodied حقيقية وعلى LLM هجين، وقسنا العكس (التصغير) على النموذج الطبيعي.
-
-القاعدة **ليست جديدة**: هي عملية Net2WiderNet من [Net2Net (2015)](https://arxiv.org/abs/1511.05641). الإضافة هنا: تطبيقها على سياسات حية، وصياغتها كتحويل نشر بصفر تدريب، وتحقق bit-level مغلق الحلقة، ومدّها إلى بنية attention + Mamba2 + MLP على خمسة محاور، وقياس أين تتوقف دقة العكس.
-
-## أهم النتائج
-
-نفس الجداول أعلاه. باختصار: التوسيع دقيق على LunarLander وweeble وopenpilot وFalcon (15/15 توليد متطابق)، وround-trip على Falcon بصفر اختلاف من 91,131,072 وزن. على النموذج الطبيعي لا توجد بنية تبليط: خطأ الذهاب والعودة 0.45 إلى 0.87. أفضل تصغير بلا تدريب هو القص بالأهمية أو التجميع بحسب النشاط، والتكميم لا يخلق نسخا (0 من 18,432). عند قص 25% تبقى الطلاقة وتضيع الحقائق.
-
-## الحدود
-
-التبليط يحفظ الدالة ولا يضيف مهارة. بدون تشويش تبقى الوحدات المضافة نسخا ميتة. المسارات الطويلة فوضوية فنقول "نفس الدالة ونفس السلوك". seed واحد، نموذج LLM واحد 90M، بلا تدريب.
-
-## الأوراق
-
-الأوراق الست في مجلد `papers/` (عربي مع مصطلحات إنجليزية، رخصة CC-BY-4.0). الكود MIT.
-
-## التسمية والتراخيص
-
-النماذج الموسّعة بصيغة `<النموذج-الأساس>-Homunculus-x<k>` وتوصف بأنها "أوسع ومطابقة وظيفيا للأصل". أسماء النماذج والعلامات التجارية والأوزان ملك أصحابها وتخضع لرخص النماذج الأساسية، تحقق منها قبل نشر أي مشتق.
-
-</div>
