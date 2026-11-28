@@ -1,6 +1,6 @@
 # Quantization and Its Role in Pruning: Two Independent Compressions
 
-![Homunculus family](cover.jpg)
+![Homunculus family](../cover.jpg)
 
 *The original small fly gives the giant fly the jewel of knowledge: the small one taught the large one without training, and the reverse holds inside the family.*
 

@@ -1,6 +1,6 @@
 # Cross-Architecture Experiments: MuJoCo Policies, a Driving Model, and a Hybrid LLM
 
-![Homunculus family](cover.jpg)
+![Homunculus family](../cover.jpg)
 
 *The original small fly gives the giant fly the jewel of knowledge: the small one taught the large one without training, and the reverse holds inside the family.*
 

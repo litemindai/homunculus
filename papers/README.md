@@ -1,6 +1,6 @@
 # Homunculus Family Papers
 
-Every paper opens with the picture `cover.jpg` (the user places it next to the files). `falcon_energy_map.png` is the energy-map figure for paper 3 (it is not a cover).
+Every paper opens with the repository cover image (`../cover.jpg`). `falcon_energy_map.png` is the energy-map figure for paper 3 (it is not a cover).
 
 1. p1_neural_inheritance.md: neural inheritance (weeble and LunarLander).
 2. p2_visual_geometric.md: the visual geometric interpretation of weights.
