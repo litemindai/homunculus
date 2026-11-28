@@ -1,0 +1,38 @@
+[
+ {
+  "prompt": "Why is the sky blue? Answer in two sentences.",
+  "orig": "The sky appears blue because of the scattering of sunlight by the gases in the Earth's atmosphere, primarily nitrogen and oxygen.\n\nThe scattering of sunlight by these gases causes the light to be dispersed into its constituent colors,",
+  "pruned_q8": "The blue color of the sky is a result of sunlight reflecting off the dark sky. This light reflects off the dark clouds, scattering blue light, which is colorless and dark.\n\nThe blue light, or blue color, is a",
+  "same": false
+ },
+ {
+  "prompt": "Write a short poem (4 lines) about a falcon flying over the desert.",
+  "orig": "In twilight's hush, where desert's glow,  \nA falcon glides, stars in the air.  \nThrough winds unseen, it dances with grace,  \nA desert dream, moonlit space",
+  "pruned_q8": "Falco's wings glide,  \nThrough desert's canvas,  \nThrough azulos and sandy waves,  \nThrough winds that whisper low.\n\nWith wings unyielding, they sail,  \nThrough stormy",
+  "same": false
+ },
+ {
+  "prompt": "What is the capital of Libya?",
+  "orig": "The capital of Libya is Tripoli. It is the largest city in Libya and serves as the administrative center of the country.",
+  "pruned_q8": "The capital of Libya is located in the country's capital city, which is known as Libias. Libias is the capital city of Libya, situated on the coastline of the Gulf of Liberia. Its capital is a",
+  "same": false
+ },
+ {
+  "prompt": "The capital of France is",
+  "orig": " $1.5 billion.\n\n**Q2: What is the significance of the 1999 Paris Agreement on climate change?**  \n**A2:** The 1999 Paris Agreement aims to limit global warming to",
+  "pruned_q8": " a significant asset, accounting for over 50% of its GDP.\n\n**Q3:** What is the primary purpose of the French government?  \nA capital  \nA capital  \n\n**Q4:** Which of the following is a capital",
+  "same": false
+ },
+ {
+  "prompt": "Once upon a time, a small robot",
+  "orig": "ic arm was used to perform tasks that required precise control.\n\n**Q2: What was the primary challenge in using a robotic arm for tasks like cutting?**  \n**A2:** The primary challenge was achieving precise control over the arm",
+  "pruned_q8": "ic arm can be designed to perform tasks that are not easily accessible.\n\n### Problem Statement\nA robotic arm is designed to perform tasks that require precise movements in a complex environment. The arm has a unique feature of its motion, which",
+  "same": false
+ },
+ {
+  "prompt": "def fibonacci(n):\n    ",
+  "orig": "\"\"\"\n    Generate a list of Fibonacci numbers up to the nth number.\n    \n    Args:\n    n (int): The number of Fibonacci numbers to generate.\n    \n    Returns:\n    list: A list containing the",
+  "pruned_q8": "\"\"\"\n    Returns the nth Fibonacci number.\n    For n where 2 ≤ n ≤ + + + + + + .\n    If n that is not a Fibonacci number it returns ",
+  "same": false
+ }
+]

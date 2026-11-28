@@ -1,0 +1,17 @@
+{
+  "title": "Homunculus: training-free exact weight inheritance, widening and shrinking experiments",
+  "upload_type": "software",
+  "description": "<p>Training-free exact duplication-tiling (widening) of trained networks and its inverse, applied to MuJoCo locomotion policies (weeble Go1/G1), LunarLander, an openpilot driving model and the hybrid LLM Falcon-H1-Tiny-90M (91.1M to 273M parameters). Includes zero-training shrinking experiments (importance pruning, clustering, interpolation, SVD, Q4/Q8) with negative results reported as results. The duplication rule itself is due to Net2Net (Chen et al., 2015). Single seed, no training anywhere. Code is MIT, papers are CC-BY-4.0.</p>",
+  "creators": [{"name": "Mohammed, Abdulrahman Ahmed"}],
+  "license": "mit",
+  "version": "0.1.0",
+  "publication_date": "2026-11-28",
+  "keywords": ["model widening", "weight inheritance", "pruning", "quantization", "Falcon-H1", "Net2Net"],
+  "related_identifiers": [
+    {"identifier": "arXiv:1511.05641", "relation": "references", "scheme": "arxiv"},
+    {"identifier": "arXiv:2210.17323", "relation": "references", "scheme": "arxiv"},
+    {"identifier": "arXiv:2004.10568", "relation": "references", "scheme": "arxiv"},
+    {"identifier": "arXiv:1510.00149", "relation": "references", "scheme": "arxiv"},
+    {"identifier": "arXiv:2209.04836", "relation": "references", "scheme": "arxiv"}
+  ]
+}

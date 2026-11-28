@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "Homunculus: training-free exact weight inheritance, widening and shrinking experiments"
+type: software
+authors:
+  - family-names: "Mohammed"
+    given-names: "Abdulrahman Ahmed"
+date-released: 2026-11-28
+version: "0.1.0"
+license: MIT
+abstract: "Training-free exact duplication-tiling (widening) of trained networks, its inverse, and zero-training shrinking experiments on MuJoCo policies, LunarLander, an openpilot driving model and Falcon-H1-Tiny-90M. Code is MIT, papers are CC-BY-4.0."
+keywords:
+  - model widening
+  - weight inheritance
+  - pruning
+  - quantization
+  - Falcon-H1
+references:
+  - type: article
+    authors:
+      - family-names: "Chen"
+        given-names: "Tianqi"
+      - family-names: "Goodfellow"
+        given-names: "Ian"
+      - family-names: "Shlens"
+        given-names: "Jonathon"
+    title: "Net2Net: Accelerating Learning via Knowledge Transfer"
+    year: 2015
+    url: "https://arxiv.org/abs/1511.05641"

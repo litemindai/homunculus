@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Falcon-H1 90M: توسيع تام بدون تدريب</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--line:#30363d;--fg:#e6edf3;--mut:#8b949e;--ok:#3fb950;--bad:#f85149;--acc:#58a6ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,Segoe UI,Tahoma,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:18px}h1{font-size:21px;margin:.2em 0}h2{font-size:15px;margin:0 0 8px;color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+button{background:#238636;color:#fff;border:0;border-radius:7px;padding:8px 16px;font:inherit;cursor:pointer}button:disabled{opacity:.45;cursor:default}
+button.sec{background:#30363d}input[type=text],textarea,select{background:#0d1117;color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:7px;font:inherit}
+textarea{width:100%;direction:auto}label{margin-inline-end:14px;white-space:nowrap}.mut{color:var(--mut);font-size:13px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:760px){.cols{grid-template-columns:1fr}}
+.out{min-height:120px;white-space:pre-wrap;direction:auto;background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:10px;font-family:ui-monospace,Consolas,monospace;font-size:14px}
+.bar{height:8px;background:#21262d;border-radius:4px;overflow:hidden}.bar>i{display:block;height:100%;width:0;background:var(--acc)}
+.big{font-size:19px;font-weight:600}.ok{color:var(--ok)}.bad{color:var(--bad)}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:4px 8px;text-align:start;font-size:13px}
+</style></head><body><main>
+<h1>Falcon-H1-Tiny-90M: نفس النموذج، أوسع، بدون أي تدريب</h1>
+<div class="mut">نموذج Falcon الرسمي من TII (91 مليون وسيط، هجين attention + Mamba2 + MLP). الصفحة تنزّل الأوزان الأصلية من Hugging Face، توسّعها داخل المتصفح بنسخ الخلايا وتقسيم الأوزان الخارجية على عدد النسخ (بدون ضوضاء وبدون أي تدريب)، ثم تولّد نصاً بالنموذجين جنباً إلى جنب وتقيس الفرق على الـ logits في كل خطوة. المحرك مكتوب بـ JavaScript خالص ومطابق لـ HF transformers (فرق ~7e-5 على logits حجمها ~55).</div>
+
+<div class="card"><h2>1) تحميل النموذج الأصلي</h2>
+<button id="load">حمّل الأوزان (182 MB من Hugging Face)</button> <span id="lstat" class="mut"></span>
+<div class="bar" style="margin-top:8px"><i id="lbar"></i></div></div>
+
+<div class="card"><h2>2) التوسيع (صفر تدريب)</h2>
+<div>
+<label><input type="checkbox" class="ax" value="mlp" checked> عرض MLP</label>
+<label><input type="checkbox" class="ax" value="attn" checked> رؤوس الـ attention (GQA)</label>
+<label><input type="checkbox" class="ax" value="heads" checked> رؤوس Mamba</label>
+<label><input type="checkbox" class="ax" value="dstate" checked> حجم حالة Mamba</label>
+<label><input type="checkbox" class="ax" value="res"> الـ residual stream (d_model، يضاعف الذاكرة)</label>
+<label>المعامل k: <select id="k"><option>2</option><option>3</option><option>4</option></select></label>
+<button id="widen" disabled>وسّع</button></div>
+<div id="wstat" class="mut" style="margin-top:8px"></div>
+<div class="mut">لا يُوسَّع: head_dim (الـ RoPE يعتمد عليه)، عدد الطبقات، حجم القاموس. هذه حدود الطريقة. تنبيه: بدون ضوضاء كسر التناظر، الخلايا المكررة تبقى متطابقة دائماً ولا تضيف سعة تعلّم (اختبرناه).</div></div>
+
+<div class="card"><h2>3) جرّب بنفسك</h2>
+<textarea id="prompt" rows="2">Why is the sky blue? Answer in two sentences.</textarea>
+<div style="margin-top:8px"><label><input type="checkbox" id="chat" checked> قالب المحادثة (Instruct)</label>
+<label>أقصى عدد توكنات: <input type="text" id="maxn" value="40" size="3"></label>
+<button id="gen" disabled>ولّد بالنموذجين</button> <button id="stop" class="sec" disabled>إيقاف</button></div>
+<div class="cols" style="margin-top:10px"><div><b>الأصلي</b> <span class="mut" id="ostat"></span><div class="out" id="oout"></div></div>
+<div><b>الموسَّع</b> <span class="mut" id="wstat2"></span><div class="out" id="wout"></div></div></div>
+<div id="verdict" class="big" style="margin-top:10px"></div>
+<div id="live" class="mut"></div></div>
+
+<div class="card"><h2>سجل الفحوص</h2><table id="log"><tr><th>الطلب</th><th>التوسيع</th><th>توكنات متطابقة</th><th>أقصى فرق logits</th><th>argmax</th></tr></table></div>
+<div class="mut">المصدر: <a style="color:var(--acc)" href="https://huggingface.co/tiiuae/Falcon-H1-Tiny-90M-Instruct">tiiuae/Falcon-H1-Tiny-90M-Instruct</a>. الفرق الصغير جداً (~1e-4 على logits حجمها ~55) هو تقريب float32 من اختلاف ترتيب الجمع، نفس الفرق بين float32 وfloat64 للنموذج الأصلي.</div>
+</main>
+<script type="module">
+import {parseSafetensors,buildModel,widen,newState,step,argmax} from './engine.js';
+import {makeTokenizer} from './tokenizer.js';
+const HF='https://huggingface.co/tiiuae/Falcon-H1-Tiny-90M-Instruct/resolve/main/';
+const $=id=>document.getElementById(id);let base=null,wide=null,tok=null,cfg=null,stopFlag=false,wdesc='';
+const nparams=M=>{let n=M.E.length+M.fn.length;for(const l of M.L)for(const v of Object.values(l))n+=v.length;return n};
+const fmt=n=>(n/1e6).toFixed(1)+'M';
+async function getJSON(u,fb){try{const r=await fetch(u);if(!r.ok)throw 0;return await r.json()}catch(e){return await (await fetch(fb)).json()}}
+$('load').onclick=async()=>{
+  $('load').disabled=true;$('lstat').textContent='جاري تحميل الإعدادات والـ tokenizer...';
+  cfg=await getJSON('./config.json',HF+'config.json');tok=makeTokenizer(await getJSON('./tokenizer.json',HF+'tokenizer.json'));
+  let r;try{r=await fetch(HF+'model.safetensors')}catch(e){r=await fetch('https://hf-mirror.com/tiiuae/Falcon-H1-Tiny-90M-Instruct/resolve/main/model.safetensors')}const tot=+r.headers.get('content-length')||182304120,rd=r.body.getReader(),buf=new Uint8Array(tot);let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;buf.set(value,got);got+=value.length;$('lbar').style.width=(100*got/tot)+'%';$('lstat').textContent=(got/1e6).toFixed(0)+' / '+(tot/1e6).toFixed(0)+' MB'}
+  $('lstat').textContent='تحويل الأوزان...';await new Promise(r=>setTimeout(r,20));
+  base=buildModel(parseSafetensors(buf.buffer),cfg);
+  $('lstat').innerHTML='<span class="ok">جاهز: النموذج الأصلي '+fmt(nparams(base))+' وسيط.</span>';$('widen').disabled=false;
+};
+$('widen').onclick=async()=>{
+  const axes=[...document.querySelectorAll('.ax:checked')].map(e=>e.value),k=+$('k').value;
+  if(!axes.length){$('wstat').textContent='اختر محوراً واحداً على الأقل';return}
+  $('widen').disabled=true;$('wstat').textContent='جاري التوسيع...';await new Promise(r=>setTimeout(r,30));
+  const t=performance.now();wide=null;wide=widen(base,axes,k);wdesc=axes.join('+')+' x'+k;
+  $('wstat').innerHTML='<span class="ok">تم في '+((performance.now()-t)/1000).toFixed(1)+' ث: '+fmt(nparams(base))+' ← <b>'+fmt(nparams(wide))+'</b> وسيط ('+wdesc+'). لا تدريب، لا ضوضاء.</span>';
+  $('widen').disabled=false;$('gen').disabled=false;
+};
+$('stop').onclick=()=>stopFlag=true;
+const maxdiff=(a,b)=>{let m=0;for(let j=0;j<a.length;j++){const d=Math.abs(a[j]-b[j]);if(d>m)m=d}return m};
+$('gen').onclick=async()=>{
+  const q=$('prompt').value.trim();if(!q)return;const maxn=Math.max(1,Math.min(200,+$('maxn').value||40));
+  const text=$('chat').checked?'\n<|im_start|>user\n'+q+'<|im_end|>\n<|im_start|>assistant\n':q;
+  const ids=tok.encode(text);$('gen').disabled=true;$('stop').disabled=false;stopFlag=false;$('oout').textContent='';$('wout').textContent='';$('verdict').textContent='';
+  const A=newState(base),B=newState(wide);let la,lb;const ga=[],gb=[];let maxd=0,amSame=true,tO=0,tW=0,doneA=false,doneB=false;
+  for(let i=0;i<ids.length;i++){let t=performance.now();la=step(base,A,ids[i]);tO+=performance.now()-t;t=performance.now();lb=step(wide,B,ids[i]);tW+=performance.now()-t;
+    maxd=Math.max(maxd,maxdiff(la,lb));if(argmax(la)!==argmax(lb))amSame=false;
+    if(i%4==0){$('live').textContent='قراءة الموجّه '+(i+1)+'/'+ids.length;await new Promise(r=>setTimeout(r))}}
+  for(let n=0;n<maxn&&!stopFlag&&(!doneA||!doneB);n++){
+    const ta=argmax(la),tb=argmax(lb);
+    if(!doneA){ga.push(ta);if(ta===tok.imEnd||ta===tok.eos)doneA=true}
+    if(!doneB){gb.push(tb);if(tb===tok.imEnd||tb===tok.eos)doneB=true}
+    $('oout').textContent=tok.decode(ga);$('wout').textContent=tok.decode(gb);
+    if(doneA&&doneB)break;
+    let t=performance.now();if(!doneA)la=step(base,A,ta);tO+=performance.now()-t;t=performance.now();if(!doneB)lb=step(wide,B,tb);tW+=performance.now()-t;
+    if(!doneA&&!doneB){maxd=Math.max(maxd,maxdiff(la,lb));if(argmax(la)!==argmax(lb))amSame=false}
+    $('live').textContent='توكن '+(n+1)+'  |  أقصى فرق logits حتى الآن: '+maxd.toExponential(2);await new Promise(r=>setTimeout(r));
+  }
+  let same=0;const L=Math.min(ga.length,gb.length);for(let i=0;i<L;i++)if(ga[i]===gb[i])same++;
+  const ident=ga.length===gb.length&&same===ga.length;
+  $('verdict').innerHTML=ident?'<span class="ok">✔ النصان متطابقان حرفاً بحرف ('+ga.length+'/'+ga.length+' توكن)</span>':'<span class="bad">✘ اختلاف: '+same+'/'+Math.max(ga.length,gb.length)+' توكن متطابق</span>';
+  $('live').textContent='أقصى فرق logits على كل الخطوات: '+maxd.toExponential(2)+' | سرعة الأصلي '+(tO/Math.max(1,ga.length+ids.length)).toFixed(0)+' ms/توكن، الموسَّع '+(tW/Math.max(1,gb.length+ids.length)).toFixed(0)+' ms/توكن';
+  $('ostat').textContent='('+ga.length+' توكن)';$('wstat2').textContent='('+gb.length+' توكن)';
+  const tr=document.createElement('tr');tr.innerHTML='<td></td><td>'+wdesc+'</td><td class="'+(ident?'ok':'bad')+'">'+same+'/'+Math.max(ga.length,gb.length)+'</td><td>'+maxd.toExponential(2)+'</td><td class="'+(amSame?'ok':'bad')+'">'+(amSame?'نفس الأعلى كل خطوة':'اختلف')+'</td>';tr.firstChild.textContent=q;$('log').appendChild(tr);
+  $('gen').disabled=false;$('stop').disabled=true;
+};
+</script></body></html>
