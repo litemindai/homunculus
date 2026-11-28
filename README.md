@@ -1,6 +1,7 @@
 ![Homunculus family](cover.jpg)
 
 # Homunculus
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24632711.svg)](https://doi.org/10.5281/zenodo.24632711)
 
 **Training-free exact weight inheritance: widen a trained network by duplicating its units, with the same function, and measure what happens when you try to shrink it back.**
 
